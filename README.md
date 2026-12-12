@@ -59,3 +59,15 @@ db.json        runtime data (git-ignored); db.before-0.2.0.json is the backup th
 
 The real backend (Node + MongoDB Atlas) must implement `openapi.yaml`. The front-end only knows the base URL,
 so switching is a configuration change.
+
+## Future: more than one clinic (noted 2026-12-12, DMS-0004-1, not planned)
+
+The owner may later offer ManaDent to other users: one instance per client (possibly a repository each) with its own
+design, app name, logo and some different functionality, plus a **super admin** view across all instances and
+**insight / incident reports** showing what happened in each. Full note: `PLAN.md` §10 in the client repository.
+
+What it will mean for the real backend (to decide then, nothing to build now):
+- tenancy: a database per instance, or a tenant id on every record and every query;
+- a super admin role, separate from the clinic admin, with limited access to patient data;
+- per-instance configuration (branding, feature flags) served by the API;
+- audit and error logging per instance, without patient data in the logs.
