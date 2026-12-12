@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ManaDent API
-  version: 0.3.0
+  version: 0.3.1
   description: |
     REST API for the ManaDent dental clinic admin app (web + Android).
 
