@@ -1,0 +1,5 @@
+node_modules/
+# Runtime data of the mock server — regenerate with `npm run reset`
+db.json
+db.before-*.json
+.env

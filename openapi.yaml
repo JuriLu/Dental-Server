@@ -1,0 +1,997 @@
+openapi: 3.0.3
+info:
+  title: ManaDent API
+  version: 0.3.0
+  description: |
+    REST API for the ManaDent dental clinic admin app (web + Android).
+
+    **Current implementation:** mock server built on json-server (`server.js`, data in `db.json`).
+    The real backend (MongoDB) must keep this contract so the front-end does not change.
+
+    ### Conventions
+    - All endpoints except `POST /auth/login` require `Authorization: Bearer <token>`.
+    - IDs are strings. Timestamps (`createdAt`, `updatedAt`) are ISO 8601 UTC and set by the server.
+    - Date-only fields (`birthDate`, `issueDate`, `validUntil`) use `YYYY-MM-DD`.
+    - Appointment `start`/`end` are ISO 8601 date-times; the server stores them in UTC.
+    - `PUT` replaces a document, `PATCH` merges top-level fields (nested objects are replaced as a whole).
+    - Validation errors return **400** with a `fields` map (see `ValidationError`).
+
+    ### List query parameters (all collections)
+    | Param | Example | Meaning |
+    |---|---|---|
+    | `q` | `q=hoxha` | Full-text search across all fields |
+    | `<field>` | `status=active` | Exact match (repeat for OR: `status=scheduled&status=confirmed`) |
+    | `<field>_gte` / `_lte` | `start_gte=2026-12-01T00:00:00Z` | Range |
+    | `<field>_ne` / `_like` | `name_like=crown` | Not equal / regex match |
+    | `_sort` / `_order` | `_sort=lastName,firstName&_order=asc,asc` | Sorting |
+    | `_page` / `_limit` | `_page=1&_limit=20` | Pagination — total count in `X-Total-Count` header |
+    | `_expand` | `_expand=patient` | Embed parent (`patientId` → `patient`) |
+    | `_embed` | `_embed=appointments` | Embed children (on a patient) |
+servers:
+  - url: http://localhost:3001/api
+    description: Local mock server
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Dashboard
+  - name: Clinic
+    description: Clinic profile and settings (single document)
+  - name: Services
+    description: Price list used to build invoices
+  - name: Patients
+  - name: Appointments
+  - name: Invoices
+    description: Pro-forma invoices (PDF is rendered by the client from this data)
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: admin@manadent.local }
+                password: { type: string, example: admin123 }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string, example: mock.dV9hZG1pbg }
+                  user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out (client discards the token)
+      responses:
+        '204': { description: Logged out }
+
+  /me:
+    get:
+      tags: [Auth]
+      summary: Current user and preferences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Auth]
+      summary: Update profile / preferences (e.g. UI language)
+      description: '`preferences` is merged, so you can send only `{ "preferences": { "language": "sq" } }`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName: { type: string }
+                lastName: { type: string }
+                email: { type: string, format: email }
+                preferences: { $ref: '#/components/schemas/Preferences' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Summary for the home screen
+      parameters:
+        - name: date
+          in: query
+          description: Day to summarise (server local time). Defaults to today.
+          schema: { type: string, format: date, example: '2026-12-11' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+
+  /clinic:
+    get:
+      tags: [Clinic]
+      summary: Get clinic profile & settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Clinic' }
+    put:
+      tags: [Clinic]
+      summary: Replace clinic profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Clinic' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Clinic' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+    patch:
+      tags: [Clinic]
+      summary: Update some clinic fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Clinic' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Clinic' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /services:
+    get:
+      tags: [Services]
+      summary: List services
+      parameters:
+        - $ref: '#/components/parameters/q'
+        - { name: active, in: query, schema: { type: boolean } }
+        - { name: category, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/sort'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Total-Count: { $ref: '#/components/headers/XTotalCount' }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Service' }
+    post:
+      tags: [Services]
+      summary: Create service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /services/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Services]
+      summary: Get service
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Services]
+      summary: Replace service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Services]
+      summary: 'Update service fields (e.g. `{ "active": false }`)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Services]
+      summary: Delete service
+      description: Existing invoices keep their lines (they store description and price, not just the id).
+      responses:
+        '200': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /patients:
+    get:
+      tags: [Patients]
+      summary: List patients
+      description: |
+        Returns all patients without requiring a search. Typical calls:
+        `GET /patients?_sort=lastName,firstName&_page=1&_limit=20`
+        `GET /patients?q=hox&status=active`
+      parameters:
+        - $ref: '#/components/parameters/q'
+        - { name: status, in: query, schema: { type: string, enum: [active, inactive] } }
+        - $ref: '#/components/parameters/sort'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Total-Count: { $ref: '#/components/headers/XTotalCount' }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Patient' }
+    post:
+      tags: [Patients]
+      summary: Create patient
+      description: '`code` (P-0001…) is assigned by the server. `status` defaults to `active`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /patients/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Patients]
+      summary: Get patient
+      parameters:
+        - name: _embed
+          in: query
+          description: Embed children, e.g. `appointments` or `invoices` (repeatable)
+          schema: { type: string, enum: [appointments, invoices] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Patients]
+      summary: Replace patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Patients]
+      summary: 'Update patient fields (e.g. `{ "status": "inactive" }`)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Patients]
+      summary: Delete patient (only if it has no appointments or invoices)
+      responses:
+        '200': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Patient has appointments or invoices — deactivate instead
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /patients/{id}/appointments:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Patients]
+      summary: Appointments of a patient
+      parameters:
+        - $ref: '#/components/parameters/sort'
+        - $ref: '#/components/parameters/order'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Appointment' }
+
+  /patients/{id}/invoices:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Patients]
+      summary: Invoices of a patient
+      parameters:
+        - $ref: '#/components/parameters/sort'
+        - $ref: '#/components/parameters/order'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Invoice' }
+
+  /appointments:
+    get:
+      tags: [Appointments]
+      summary: List appointments
+      description: |
+        Calendar range query:
+        `GET /appointments?start_gte=2026-12-07T00:00:00.000Z&start_lte=2026-12-13T23:59:59.999Z&_sort=start&_expand=patient`
+      parameters:
+        - { name: start_gte, in: query, schema: { type: string, format: date-time } }
+        - { name: start_lte, in: query, schema: { type: string, format: date-time } }
+        - { name: patientId, in: query, schema: { type: string } }
+        - name: status
+          in: query
+          description: Repeat for OR
+          schema: { $ref: '#/components/schemas/AppointmentStatus' }
+        - name: _expand
+          in: query
+          schema: { type: string, enum: [patient] }
+        - $ref: '#/components/parameters/sort'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Appointment' }
+    post:
+      tags: [Appointments]
+      summary: Create appointment
+      description: |
+        `status` defaults to `scheduled`. To book a **new** patient, first `POST /patients`
+        and then use the returned `id` here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppointmentInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /appointments/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Appointments]
+      summary: Get appointment
+      parameters:
+        - name: _expand
+          in: query
+          schema: { type: string, enum: [patient] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Appointments]
+      summary: Replace appointment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppointmentInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Appointments]
+      summary: 'Update fields — e.g. change status `{ "status": "completed" }`'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppointmentInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Appointments]
+      summary: Delete appointment
+      responses:
+        '200': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /invoices:
+    get:
+      tags: [Invoices]
+      summary: List pro-forma invoices
+      parameters:
+        - $ref: '#/components/parameters/q'
+        - { name: patientId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/InvoiceStatus' } }
+        - { name: currency, in: query, schema: { $ref: '#/components/schemas/Currency' } }
+        - { name: issueDate_gte, in: query, schema: { type: string, format: date } }
+        - { name: issueDate_lte, in: query, schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/sort'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Total-Count: { $ref: '#/components/headers/XTotalCount' }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Invoice' }
+    post:
+      tags: [Invoices]
+      summary: Create pro-forma invoice
+      description: |
+        The server:
+        - assigns `number` = `{clinic.invoice.prefix}-{YYYY}-{0001}` and increments `clinic.invoice.nextNumber`
+        - defaults `currency` to `clinic.defaultCurrency`, `issueDate` to today,
+          `validUntil` to `issueDate + clinic.invoice.validityDays`, `status` to `issued`
+        - computes `lineTotal`, `subtotal`, `discountTotal`, `total` (client values are ignored)
+        - stores `patientSnapshot` and `clinicSnapshot` so the PDF never changes afterwards
+
+        The client picks `currency` (ALL or EUR) and should prefill `unitPrice` from `service.prices[currency]`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /invoices/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Invoices]
+      summary: Get invoice
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Invoices]
+      summary: Replace invoice (totals recomputed; `number` and `clinicSnapshot` are immutable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Invoices]
+      summary: 'Update fields — e.g. `{ "status": "accepted" }`'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Invoices]
+      summary: Delete invoice
+      responses:
+        '200': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    q:
+      name: q
+      in: query
+      description: Full-text search (case-insensitive, all fields)
+      schema: { type: string }
+    sort:
+      name: _sort
+      in: query
+      description: Comma-separated field names
+      schema: { type: string }
+    order:
+      name: _order
+      in: query
+      description: Comma-separated `asc` / `desc`, one per `_sort` field
+      schema: { type: string }
+    page:
+      name: _page
+      in: query
+      schema: { type: integer, minimum: 1 }
+    limit:
+      name: _limit
+      in: query
+      schema: { type: integer, minimum: 1, default: 10 }
+
+  headers:
+    XTotalCount:
+      description: Total number of matching items (present when paginating)
+      schema: { type: integer }
+
+  responses:
+    Unauthorized:
+      description: Missing/invalid token or wrong credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationError' }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: NotFound }
+        message: { type: string }
+
+    ValidationError:
+      type: object
+      properties:
+        error: { type: string, example: ValidationError }
+        message: { type: string, example: Some fields are invalid. }
+        fields:
+          type: object
+          additionalProperties: { type: string }
+          example: { firstName: Required., 'items[0].qty': Must be > 0. }
+
+    Currency:
+      type: string
+      enum: [ALL, EUR]
+
+    Language:
+      type: string
+      enum: [en, it, sq]
+      description: en = English, it = Italian, sq = Albanian
+
+    Preferences:
+      type: object
+      properties:
+        language: { $ref: '#/components/schemas/Language' }
+        dateFormat: { type: string, example: dd/MM/yyyy, description: date-fns format string }
+        weekStartsOn: { type: integer, enum: [0, 1], description: "0 = Sunday, 1 = Monday" }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, readOnly: true }
+        email: { type: string, format: email }
+        firstName: { type: string }
+        lastName: { type: string }
+        role: { type: string, enum: [admin] }
+        preferences: { $ref: '#/components/schemas/Preferences' }
+
+    Timestamps:
+      type: object
+      properties:
+        createdAt: { type: string, format: date-time, readOnly: true }
+        updatedAt: { type: string, format: date-time, readOnly: true }
+
+    Clinic:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, example: ManaDent }
+        logoUrl: { type: string, nullable: true, description: URL or data URL (base64) }
+        phone: { type: string }
+        email: { type: string, format: email }
+        address: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        country: { type: string, example: Albania }
+        taxId: { type: string, nullable: true, description: NIPT }
+        defaultCurrency: { $ref: '#/components/schemas/Currency' }
+        defaultAppointmentMinutes: { type: integer, example: 30 }
+        workingHours:
+          type: object
+          properties:
+            start: { type: string, example: '08:00' }
+            end: { type: string, example: '20:00' }
+        dentist:
+          type: object
+          properties:
+            firstName: { type: string }
+            lastName: { type: string }
+            displayName: { type: string, example: Dr. Juri }
+            licenseNo: { type: string, nullable: true }
+            degree: { type: string, nullable: true }
+            signatureUrl: { type: string, nullable: true }
+        invoice:
+          type: object
+          properties:
+            prefix: { type: string, example: PF }
+            nextNumber: { type: integer, example: 3 }
+            validityDays: { type: integer, example: 30 }
+            bankDetails: { type: string, nullable: true }
+            footerNote: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time, readOnly: true }
+
+    ServiceInput:
+      type: object
+      required: [name, prices]
+      properties:
+        name: { type: string, example: Composite filling, description: Main name, used when there is no translation }
+        translations:
+          type: object
+          description: Name per app language; null or missing means "use `name`". The server always returns all three keys.
+          properties:
+            en: { type: string, nullable: true }
+            it: { type: string, nullable: true, example: Otturazione in composito }
+            sq: { type: string, nullable: true, example: Mbushje me kompozit }
+        category: { type: string, nullable: true, example: Restorative }
+        prices:
+          type: object
+          required: [ALL, EUR]
+          description: Price in each currency; the invoice uses the one matching its currency
+          properties:
+            ALL: { type: number, example: 5000 }
+            EUR: { type: number, example: 45 }
+        active: { type: boolean, default: true }
+
+    Service:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, readOnly: true }
+        - $ref: '#/components/schemas/ServiceInput'
+        - $ref: '#/components/schemas/Timestamps'
+
+    PatientInput:
+      type: object
+      required: [firstName, lastName, phone]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        gender: { type: string, enum: [female, male, other], nullable: true }
+        birthDate: { type: string, format: date, nullable: true }
+        phone: { type: string, example: '+355 69 111 0001' }
+        email: { type: string, format: email, nullable: true }
+        address: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        idNumber: { type: string, nullable: true }
+        profession: { type: string, nullable: true }
+        source: { type: string, nullable: true, example: Referral }
+        photoUrl: { type: string, nullable: true, description: URL or data URL (base64) }
+        allergies:
+          type: object
+          properties:
+            has: { type: boolean }
+            details: { type: string, nullable: true }
+        medicalNotes: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        emergencyContact:
+          type: object
+          nullable: true
+          properties:
+            name: { type: string }
+            phone: { type: string }
+        status: { type: string, enum: [active, inactive], default: active }
+
+    Patient:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, readOnly: true }
+            code: { type: string, readOnly: true, example: P-0001 }
+        - $ref: '#/components/schemas/PatientInput'
+        - $ref: '#/components/schemas/Timestamps'
+
+    PatientSummary:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        phone: { type: string }
+        photoUrl: { type: string, nullable: true }
+        allergies:
+          type: object
+          properties:
+            has: { type: boolean }
+            details: { type: string, nullable: true }
+
+    AppointmentStatus:
+      type: string
+      enum: [scheduled, confirmed, completed, cancelled, no_show]
+
+    AppointmentInput:
+      type: object
+      required: [patientId, start, end, reasons]
+      properties:
+        patientId: { type: string }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time, description: Must be after start }
+        status: { $ref: '#/components/schemas/AppointmentStatus' }
+        reasons:
+          type: array
+          minItems: 1
+          description: What the visit is for, in order. A reason is a service (shown translated) or free text.
+          items: { $ref: '#/components/schemas/AppointmentReason' }
+        notes: { type: string, nullable: true }
+
+    AppointmentReason:
+      type: object
+      required: [label]
+      properties:
+        serviceId:
+          type: string
+          nullable: true
+          description: Set when the reason is a service; the app then shows the service's name in the reader's language
+        label: { type: string, example: Composite filling, description: Text as entered; also the fallback if the service is deleted }
+
+    Appointment:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string, readOnly: true }
+            patient:
+              allOf: [{ $ref: '#/components/schemas/Patient' }]
+              description: Present only with `_expand=patient`
+        - $ref: '#/components/schemas/AppointmentInput'
+        - $ref: '#/components/schemas/Timestamps'
+
+    AppointmentWithPatient:
+      allOf:
+        - $ref: '#/components/schemas/Appointment'
+        - type: object
+          properties:
+            patient: { $ref: '#/components/schemas/PatientSummary' }
+
+    Dashboard:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        appointments:
+          type: object
+          description: Counts for the day
+          properties:
+            total: { type: integer }
+            scheduled: { type: integer }
+            confirmed: { type: integer }
+            completed: { type: integer }
+            cancelled: { type: integer }
+            no_show: { type: integer }
+        nextAppointment:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/AppointmentWithPatient' }]
+        today:
+          type: array
+          items: { $ref: '#/components/schemas/AppointmentWithPatient' }
+        upcoming:
+          type: array
+          description: Next 5 scheduled/confirmed appointments from now
+          items: { $ref: '#/components/schemas/AppointmentWithPatient' }
+        patients:
+          type: object
+          properties:
+            total: { type: integer }
+            active: { type: integer }
+
+    InvoiceStatus:
+      type: string
+      enum: [draft, issued, accepted, expired]
+
+    InvoiceItemInput:
+      type: object
+      required: [description, qty, unitPrice]
+      properties:
+        serviceId: { type: string, nullable: true, description: Null for free-text lines }
+        description: { type: string, example: Root canal treatment }
+        tooth: { type: string, nullable: true, example: '36', description: FDI tooth number }
+        qty: { type: number, minimum: 0, exclusiveMinimum: true, example: 1 }
+        unitPrice: { type: number, minimum: 0, example: 15000 }
+        discount: { type: number, minimum: 0, default: 0, description: Amount (not %) in invoice currency }
+
+    InvoiceItem:
+      allOf:
+        - $ref: '#/components/schemas/InvoiceItemInput'
+        - type: object
+          properties:
+            lineTotal: { type: number, readOnly: true, description: qty × unitPrice − discount }
+
+    InvoiceInput:
+      type: object
+      required: [patientId, items]
+      properties:
+        patientId: { type: string }
+        currency: { $ref: '#/components/schemas/Currency' }
+        issueDate: { type: string, format: date }
+        validUntil: { type: string, format: date }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        notes: { type: string, nullable: true }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/InvoiceItemInput' }
+
+    Invoice:
+      type: object
+      properties:
+        id: { type: string, readOnly: true }
+        number: { type: string, readOnly: true, example: PF-2026-0003 }
+        patientId: { type: string }
+        currency: { $ref: '#/components/schemas/Currency' }
+        issueDate: { type: string, format: date }
+        validUntil: { type: string, format: date }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        notes: { type: string, nullable: true }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceItem' }
+        subtotal: { type: number, readOnly: true }
+        discountTotal: { type: number, readOnly: true }
+        total: { type: number, readOnly: true }
+        patientSnapshot:
+          type: object
+          readOnly: true
+          description: Patient data frozen at creation (used on the PDF)
+          properties:
+            code: { type: string }
+            firstName: { type: string }
+            lastName: { type: string }
+            phone: { type: string }
+            email: { type: string, nullable: true }
+            address: { type: string, nullable: true }
+            city: { type: string, nullable: true }
+            idNumber: { type: string, nullable: true }
+        clinicSnapshot:
+          type: object
+          readOnly: true
+          description: Clinic data frozen at creation (used on the PDF header/footer)
+          properties:
+            name: { type: string }
+            logoUrl: { type: string, nullable: true }
+            phone: { type: string }
+            email: { type: string }
+            address: { type: string, nullable: true }
+            city: { type: string, nullable: true }
+            country: { type: string }
+            taxId: { type: string, nullable: true }
+            dentistName: { type: string }
+            bankDetails: { type: string, nullable: true }
+            footerNote: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time, readOnly: true }
+        updatedAt: { type: string, format: date-time, readOnly: true }

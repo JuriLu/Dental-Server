@@ -1,0 +1,21 @@
+{
+  "name": "manadent-server",
+  "version": "0.3.0",
+  "private": true,
+  "description": "ManaDent mock REST API (json-server) with OpenAPI documentation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch-path=server.js --watch-path=openapi.yaml server.js",
+    "seed": "node seed.js",
+    "reset": "node seed.js --force"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "json-server": "0.17.4",
+    "swagger-ui-express": "5.0.1",
+    "yaml": "2.9.1"
+  }
+}
