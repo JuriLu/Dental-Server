@@ -39,7 +39,7 @@ Environment variables: `PORT` (default 3001), `HOST` (default 0.0.0.0), `AUTH=of
 | Patients | Auto code `P-0001…`; **DELETE is refused (409)** if the patient has appointments or invoices (json-server would silently cascade-delete them) — set `status: "inactive"` instead |
 | Services | Price per currency: `prices: { ALL, EUR }`; name per language: `translations: { en, it, sq }` (null = use `name`) |
 | Appointments | `reasons`: a non-empty list of `{ serviceId, label }` (a service or free text); `end > start`, patient must exist, dates normalised to UTC so `start_gte` / `start_lte` range filters work |
-| Invoices | Number `PF-YYYY-0001` from clinic settings, totals computed server-side, `currency` ALL or EUR per invoice, patient & clinic **snapshots** frozen at creation |
+| Invoices | Number `PF-YYYY-0001` from clinic settings, totals computed server-side, `currency` ALL or EUR per invoice, patient & clinic **snapshots** frozen at creation (since 0.4.0 the clinic snapshot includes the dentist's licence number and signature; invoices carry `language`, `paymentMethod` and `showDueDate`; a duplicate (`duplicateOf`) is stored without the signature; pairs with app 0.6.0) |
 | Dashboard | `GET /api/dashboard?date=YYYY-MM-DD` — day counts by status, next patient, today's list, upcoming, patient totals |
 
 Everything else (filters, search `q`, sorting, pagination with `X-Total-Count`, `_expand`, `_embed`) is standard
@@ -49,10 +49,10 @@ json-server — see the table at the top of `/docs`.
 
 ```
 server.js      custom routes + middleware, then the json-server router under /api
-migrate.js     upgrades an older db.json on start (0.2.0: service translations, appointment reasons); backs it up first
+migrate.js     upgrades an older db.json on start (0.2.0: service translations, appointment reasons; 0.4.0: dentist licence and signature on invoice snapshots, PDF options on invoices); backs it up first
 seed.js        demo data generator (db.json)
 openapi.yaml   API contract — keep it in sync when endpoints change
-db.json        runtime data (git-ignored); db.before-0.2.0.json is the backup the upgrade leaves
+db.json        runtime data (git-ignored); db.before-<version>.json is the backup an upgrade leaves
 ```
 
 ## Replacing it later
