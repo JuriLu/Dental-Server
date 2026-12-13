@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ManaDent API
-  version: 0.3.1
+  version: 0.4.0
   description: |
     REST API for the ManaDent dental clinic admin app (web + Android).
 
@@ -920,7 +920,7 @@ components:
       properties:
         serviceId: { type: string, nullable: true, description: Null for free-text lines }
         description: { type: string, example: Root canal treatment }
-        tooth: { type: string, nullable: true, example: '36', description: FDI tooth number }
+        tooth: { type: string, nullable: true, example: '36, 37', description: 'FDI tooth numbers, comma separated' }
         qty: { type: number, minimum: 0, exclusiveMinimum: true, example: 1 }
         unitPrice: { type: number, minimum: 0, example: 15000 }
         discount: { type: number, minimum: 0, default: 0, description: Amount (not %) in invoice currency }
@@ -942,6 +942,10 @@ components:
         validUntil: { type: string, format: date }
         status: { $ref: '#/components/schemas/InvoiceStatus' }
         notes: { type: string, nullable: true }
+        language: { type: string, enum: [en, it, sq], nullable: true, description: 'Language of the PDF; null = the app language (0.4.0)' }
+        paymentMethod: { type: string, enum: [cash, bank], default: cash, description: 'cash prints nothing about payment (0.4.0)' }
+        showDueDate: { type: boolean, default: false, description: 'Print the valid-until / payment deadline date (0.4.0)' }
+        duplicateOf: { type: string, nullable: true, description: 'Original pro-forma of an unsigned duplicate; set on create only (0.4.0)' }
         items:
           type: array
           minItems: 1
@@ -958,6 +962,10 @@ components:
         validUntil: { type: string, format: date }
         status: { $ref: '#/components/schemas/InvoiceStatus' }
         notes: { type: string, nullable: true }
+        language: { type: string, enum: [en, it, sq], nullable: true, description: 'Language of the PDF; null = the app language (0.4.0)' }
+        paymentMethod: { type: string, enum: [cash, bank], default: cash, description: 'cash prints nothing about payment (0.4.0)' }
+        showDueDate: { type: boolean, default: false, description: 'Print the valid-until / payment deadline date (0.4.0)' }
+        duplicateOf: { type: string, nullable: true, description: 'Original pro-forma of an unsigned duplicate; set on create only (0.4.0)' }
         items:
           type: array
           items: { $ref: '#/components/schemas/InvoiceItem' }
@@ -991,6 +999,8 @@ components:
             country: { type: string }
             taxId: { type: string, nullable: true }
             dentistName: { type: string }
+            dentistLicenseNo: { type: string, nullable: true, description: Added in 0.4.0 }
+            dentistSignatureUrl: { type: string, nullable: true, description: 'Data URL of the signature image (added in 0.4.0)' }
             bankDetails: { type: string, nullable: true }
             footerNote: { type: string, nullable: true }
         createdAt: { type: string, format: date-time, readOnly: true }

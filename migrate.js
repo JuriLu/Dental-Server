@@ -3,8 +3,12 @@
  * Idempotent: runs on every start and only writes when something changed (after a one-time backup).
  *
  * 0.2.0: services get `translations`; appointments' `reason` (text) becomes `reasons` (a list).
+ * 0.4.0: invoice clinic snapshots get `dentistLicenseNo` and `dentistSignatureUrl` (null on old invoices:
+ *        a snapshot is what was true when the invoice was made, so today's signature is not copied in).
+ *        Invoices also get `language` (null = the app's), `paymentMethod` ('cash') and `showDueDate` (false).
  */
 const fs = require('fs');
+const { version } = require('./package.json');
 const { SEED_SERVICE_NAMES, SERVICE_TRANSLATIONS } = require('./seed');
 
 const EMPTY_TRANSLATIONS = { en: null, it: null, sq: null };
@@ -12,6 +16,7 @@ const EMPTY_TRANSLATIONS = { en: null, it: null, sq: null };
 function migrate(db, dbFile) {
   let services = 0;
   let appointments = 0;
+  let invoices = 0;
 
   const all = db.get('services').value() || [];
   for (const service of all) {
@@ -30,11 +35,25 @@ function migrate(db, dbFile) {
     appointments += 1;
   }
 
-  if (services + appointments === 0) return;
-  const backup = dbFile.replace(/\.json$/, '.before-0.2.0.json');
+  for (const invoice of db.get('invoices').value() || []) {
+    const snapshot = invoice.clinicSnapshot;
+    const oldSnapshot = snapshot && !('dentistSignatureUrl' in snapshot);
+    const oldOptions = !('paymentMethod' in invoice);
+    if (oldSnapshot) {
+      snapshot.dentistLicenseNo = null;
+      snapshot.dentistSignatureUrl = null;
+    }
+    if (oldOptions) Object.assign(invoice, { language: null, paymentMethod: 'cash', showDueDate: false });
+    if (oldSnapshot || oldOptions) invoices += 1;
+  }
+
+  if (services + appointments + invoices === 0) return;
+  const backup = dbFile.replace(/\.json$/, `.before-${version}.json`);
   if (!fs.existsSync(backup)) fs.copyFileSync(dbFile, backup);
   db.write();
-  console.log(`Upgraded db.json: ${services} service(s), ${appointments} appointment(s). Backup: ${backup}`);
+  console.log(
+    `Upgraded db.json: ${services} service(s), ${appointments} appointment(s), ${invoices} invoice(s). Backup: ${backup}`,
+  );
 }
 
 module.exports = { migrate };

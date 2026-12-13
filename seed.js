@@ -185,6 +185,8 @@ function buildSeed() {
     country: clinic.country,
     taxId: clinic.taxId,
     dentistName: clinic.dentist.displayName,
+    dentistLicenseNo: clinic.dentist.licenseNo,
+    dentistSignatureUrl: clinic.dentist.signatureUrl,
     bankDetails: clinic.invoice.bankDetails,
     footerNote: clinic.invoice.footerNote,
   };
@@ -208,6 +210,9 @@ function buildSeed() {
       currency: 'ALL',
       issueDate: iso(at(-3, 16)).slice(0, 10),
       validUntil: iso(at(27, 16)).slice(0, 10),
+      language: null,
+      paymentMethod: 'cash',
+      showDueDate: false,
       items: [
         { serviceId: 's_rootc', description: 'Root canal treatment', tooth: '36', qty: 1, unitPrice: 15000, discount: 1500, lineTotal: 13500 },
         { serviceId: 's_crown', description: 'Zirconia crown', tooth: '36', qty: 1, unitPrice: 30000, discount: 0, lineTotal: 30000 },
@@ -225,6 +230,9 @@ function buildSeed() {
       currency: 'EUR',
       issueDate: iso(at(-7, 10)).slice(0, 10),
       validUntil: iso(at(23, 10)).slice(0, 10),
+      language: null,
+      paymentMethod: 'cash',
+      showDueDate: false,
       items: [
         { serviceId: 's_white', description: 'Teeth whitening', tooth: null, qty: 1, unitPrice: 175, discount: 0, lineTotal: 175 },
         { serviceId: 's_clean', description: 'Professional cleaning', tooth: null, qty: 1, unitPrice: 35, discount: 0, lineTotal: 35 },
