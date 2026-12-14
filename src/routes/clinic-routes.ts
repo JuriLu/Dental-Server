@@ -1,0 +1,71 @@
+import type { FastifyInstance } from 'fastify';
+
+import { type Clinic, type ClinicBody, DEFAULT_CLINIC, patchClinic, replaceClinic } from '../clinic/clinic';
+import type { ClinicRepository, StoredClinic } from '../clinic/clinic-repository';
+import { CURRENCIES } from '../price-list/service';
+
+const text = (maxLength: number): object => ({ type: 'string', maxLength });
+const optional = (maxLength: number): object => ({ type: 'string', maxLength, nullable: true });
+/** A data URL or link. The 2 MB body limit is the real ceiling. */
+const image = { type: 'string', nullable: true };
+const notBlank = { type: 'string', maxLength: 200, pattern: '\\S' };
+const time = { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' };
+
+const properties = {
+  name: notBlank,
+  logoUrl: image,
+  phone: text(50),
+  email: optional(254),
+  address: optional(300),
+  city: optional(100),
+  country: text(100),
+  taxId: optional(50),
+  defaultCurrency: { type: 'string', enum: CURRENCIES },
+  defaultAppointmentMinutes: { type: 'integer', minimum: 1, maximum: 1440 },
+  workingHours: { type: 'object', additionalProperties: false, properties: { start: time, end: time } },
+  dentist: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      firstName: text(100),
+      lastName: text(100),
+      displayName: text(200),
+      licenseNo: optional(100),
+      degree: optional(100),
+      signatureUrl: image,
+    },
+  },
+  invoice: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['prefix', 'nextNumber', 'validityDays'],
+    properties: {
+      prefix: notBlank,
+      nextNumber: { type: 'integer', minimum: 1 },
+      validityDays: { type: 'integer', minimum: 0, maximum: 3650 },
+      bankDetails: optional(500),
+      footerNote: optional(1000),
+    },
+  },
+};
+
+const patchBody = { type: 'object', additionalProperties: false, properties };
+const putBody = { ...patchBody, required: ['name'] };
+
+export function registerClinicRoutes(app: FastifyInstance, clinics: ClinicRepository): void {
+  const current = async (): Promise<StoredClinic> =>
+    (await clinics.find()) ?? { ...DEFAULT_CLINIC, updatedAt: new Date(0) };
+
+  const change = async (body: ClinicBody, apply: (now: Clinic, body: ClinicBody) => Clinic): Promise<StoredClinic> => {
+    const { updatedAt: _updatedAt, ...now } = await current();
+    return clinics.save(apply(now, body));
+  };
+
+  app.get('/clinic', async () => current());
+  app.put<{ Body: ClinicBody }>('/clinic', { schema: { body: putBody } }, async (request) =>
+    change(request.body, replaceClinic),
+  );
+  app.patch<{ Body: ClinicBody }>('/clinic', { schema: { body: patchBody } }, async (request) =>
+    change(request.body, patchClinic),
+  );
+}

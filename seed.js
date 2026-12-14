@@ -49,7 +49,7 @@ function buildSeed() {
   const createdAt = iso(at(-30, 10));
 
   const clinic = {
-    name: 'ManaDent',
+    name: 'Saranda Dental Center',
     logoUrl: null,
     phone: '+355 69 000 0000',
     email: 'info@manadent.example',

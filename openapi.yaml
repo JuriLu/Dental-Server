@@ -715,7 +715,7 @@ components:
       type: object
       required: [name]
       properties:
-        name: { type: string, example: ManaDent }
+        name: { type: string, example: Saranda Dental Center }
         logoUrl: { type: string, nullable: true, description: URL or data URL (base64) }
         phone: { type: string }
         email: { type: string, format: email }
