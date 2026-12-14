@@ -33,6 +33,8 @@ export default defineConfig([
         { allowExpressions: true, allowTypedFunctionExpressions: true, allowHigherOrderFunctions: true },
       ],
       '@typescript-eslint/no-explicit-any': 'error',
+      // Leaving a field out with a rest pattern is not an unused variable.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
       '@typescript-eslint/explicit-member-accessibility': ['error', { accessibility: 'explicit' }],

@@ -8,6 +8,7 @@ import { MongoSessionRepository } from '../auth/session-repository';
 import { IDLE_LIMIT_MS, MAX_AGE_MS } from '../auth/session-service';
 import { loadConfig } from '../config/app-config';
 import { MongoDatabase } from '../database/mongo-database';
+import { createRepositories } from '../database/repositories';
 import { saveAdmin } from '../users/save-admin';
 import { MongoUserRepository } from '../users/user-repository';
 
@@ -51,7 +52,7 @@ describe('auth', () => {
     sessions = await MongoSessionRepository.create(database.db);
     await saveAdmin(users, sessions, { ...credentials, firstName: 'Ada', lastName: 'Admin' });
     now = new Date();
-    app = await buildApp({ config, database, users, sessions, clock: () => now });
+    app = await buildApp({ ...(await createRepositories(database.db)), config, database, clock: () => now });
   });
 
   it('logs in, ignoring the letter case of the email, and never returns the password hash', async () => {
@@ -106,7 +107,7 @@ describe('auth', () => {
     [0, 429], // the header is ignored, so a client cannot dodge the limit by inventing addresses
     [1, 401], // behind one proxy, each forwarded address is its own client
   ])('with %i trusted proxies answers %i to a new forwarded address', async (trustProxyHops, expected) => {
-    app = await buildApp({ config: { ...config, trustProxyHops }, database, users, sessions });
+    app = await buildApp({ ...(await createRepositories(database.db)), config: { ...config, trustProxyHops }, database });
     const from = (address: string): Reply =>
       app.inject({ method: 'POST', url: '/api/auth/login', payload: wrong, headers: { 'x-forwarded-for': address } });
     for (let i = 0; i < 5; i++) await from('203.0.113.1');

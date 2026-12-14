@@ -1,5 +1,7 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 
+import { InvalidFieldsError } from './invalid-fields-error';
+
 type SchemaError = NonNullable<FastifyError['validation']>[number];
 
 /** `/items/0/qty` becomes `items[0].qty`, the field names the app already understands. */
@@ -10,8 +12,9 @@ function fieldName({ instancePath, params }: SchemaError): string {
   return segments.reduce((name, s) => (/^\d+$/.test(s) ? `${name}[${s}]` : name ? `${name}.${s}` : s), '');
 }
 
-function fieldMessage({ keyword, message }: SchemaError): string {
-  if (keyword === 'required') return 'Required.';
+function fieldMessage({ keyword, message, params }: SchemaError): string {
+  // `\S` is how a schema says "not blank".
+  if (keyword === 'required' || (keyword === 'pattern' && params.pattern === '\\S')) return 'Required.';
   if (keyword === 'additionalProperties') return 'Unknown field.';
   return message ?? 'Invalid value.';
 }
@@ -21,6 +24,10 @@ export function errorHandler(error: FastifyError, request: FastifyRequest, reply
   if (error.validation) {
     const fields = Object.fromEntries(error.validation.map((e) => [fieldName(e) || 'body', fieldMessage(e)]));
     return reply.status(400).send({ error: 'ValidationError', message: 'Some fields are invalid.', fields });
+  }
+
+  if (error instanceof InvalidFieldsError) {
+    return reply.status(400).send({ error: 'ValidationError', message: error.message, fields: error.fields });
   }
 
   const status = error.statusCode ?? 500;

@@ -14,6 +14,7 @@ MongoDB backend in `src/`, replacing the mock below step by step: see
 ```bash
 cp .env.example .env   # then fill in MONGODB_URI
 npm run admin:create   # once: creates your login (also sets a new password later)
+npm run import:mock    # optional, once: clinic profile and price list from db.json
 npm run api:dev        # http://localhost:3002/health
 npm run check          # typecheck, lint, tests
 ```
