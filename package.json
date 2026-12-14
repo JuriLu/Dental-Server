@@ -1,21 +1,41 @@
 {
   "name": "manadent-server",
-  "version": "0.4.0",
+  "version": "0.5.0-alpha.1",
   "private": true,
-  "description": "ManaDent mock REST API (json-server) with OpenAPI documentation",
+  "description": "ManaDent REST API (MongoDB) and the json-server mock it replaces",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch-path=server.js --watch-path=openapi.yaml server.js",
     "seed": "node seed.js",
-    "reset": "node seed.js --force"
+    "reset": "node seed.js --force",
+    "api:dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "api:start": "node --env-file-if-exists=.env dist/main.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.1",
+    "fastify": "^5.12.9",
     "json-server": "0.17.4",
+    "mongodb": "^7.10.0",
     "swagger-ui-express": "5.0.1",
     "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "mongodb-memory-server-core": "^12.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   }
 }
