@@ -6,7 +6,18 @@ before the real MongoDB backend is written.
 
 > Not for production: data lives in a JSON file, passwords are plain text and tokens are not signed.
 
-## Run
+## The real API (in progress)
+
+MongoDB backend in `src/`, replacing the mock below step by step: see
+[DMS-0006](./docs/tickets/DMS-0006_Real_Backend_With_MongoDB.md).
+
+```bash
+cp .env.example .env   # then fill in MONGODB_URI
+npm run api:dev        # http://localhost:3002/health
+npm run check          # typecheck, lint, tests
+```
+
+## Run the mock
 
 ```bash
 npm install
