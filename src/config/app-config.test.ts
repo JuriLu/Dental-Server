@@ -14,6 +14,7 @@ describe('loadConfig', () => {
       mongodbDb: 'manadent',
       corsOrigins: ['http://localhost:8081'],
       dnsServers: [],
+      trustProxyHops: 0,
     });
   });
 

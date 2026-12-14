@@ -72,11 +72,12 @@ paths:
                   token: { type: string, example: mock.dV9hZG1pbg }
                   user: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: 'Too many failed logins; wait `Retry-After` seconds (real API)' }
 
   /auth/logout:
     post:
       tags: [Auth]
-      summary: Log out (client discards the token)
+      summary: Log out (the real API revokes the token; with the mock the client only discards it)
       responses:
         '204': { description: Logged out }
 

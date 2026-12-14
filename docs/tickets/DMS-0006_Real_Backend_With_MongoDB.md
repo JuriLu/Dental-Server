@@ -1,6 +1,6 @@
 # DMS-0006 — Real backend with MongoDB (Phase 6)
 
-**Status: approved 2026-12-14 (with the defaults in §9). Step 1 of 6 done.**
+**Status: approved 2026-12-14 (with the defaults in §9). Steps 1–2 of 6 done.**
 
 ## 1. Summary
 
@@ -63,7 +63,7 @@ is likely to exceed (inference, not tested).
   UTC, so the API must compute dates in `Europe/Tirane`.
 - Invoice numbers are assigned atomically, so two requests can never get the same one. Totals and patient/clinic snapshots
   are computed by the server.
-- Soft delete; a patient with appointments or invoices cannot be deleted (409); patient codes are never reused.
+- Soft delete; a patient with appointments or invoices cannot be deleted (409); patient codes are never reused, maybe a logic to permanently delte after 90 days.
 - `_page`, `_limit`, `_sort`, `_expand`, `_embed` and the `X-Total-Count` header (exposed through CORS).
 - IDs stay strings.
 
@@ -87,7 +87,7 @@ Atlas pauses a free cluster after 30 days with no connections; it can be resumed
 Each step ends with passing tests. The mock stays usable until step 6.
 
 1. Server skeleton: TypeScript, Fastify, configuration, health check, lint, tests, CI
-2. Auth: users, argon2id, sessions, rate limit, `/me`, admin creation script
+2. Auth: users, argon2id, sessions, rate limit, `/me`, admin creation script.
 3. Clinic and services
 4. Patients, appointments, dashboard
 5. Invoices: numbering, totals, snapshots
@@ -141,6 +141,6 @@ cluster successfully. **Not** verified: the CI workflow.
 On the owner's PC, Node asks a DNS server that does not answer (`ECONNREFUSED querySrv`), so the local `.env` sets
 `DNS_SERVERS` (see `.env.example`). A failed start prints the error type and code only.
 
-**Next: step 2 (auth).**
+**Step 2 (auth):** see [DMS-0007](./DMS-0007_Auth.md). **Next: step 3 (clinic and services).**
 
 The first test run downloads a MongoDB binary (about 900 MB on Windows).

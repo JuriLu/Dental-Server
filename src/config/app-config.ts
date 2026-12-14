@@ -10,6 +10,8 @@ export type AppConfig = {
   mongodbDb: string;
   /** Web origins allowed to call the API. The Android app sends no `Origin`, so it needs no entry. */
   corsOrigins: readonly string[];
+  /** How many proxies stand in front of the server; 0 when clients connect directly. */
+  trustProxyHops: number;
   /** Overrides the DNS servers Node uses; empty keeps the system's. For PCs where Node picks a dead one. */
   dnsServers: readonly string[];
 };
@@ -60,6 +62,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     problems.push('CORS_ORIGINS is required in production and every origin must use https://');
   }
 
+  const trustProxyHops = env.TRUST_PROXY_HOPS ? Number(env.TRUST_PROXY_HOPS) : 0;
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) problems.push('TRUST_PROXY_HOPS must be 0 or a whole number');
+
   const dnsServers = (env.DNS_SERVERS ?? '')
     .split(',')
     .map((server) => server.trim())
@@ -76,5 +81,6 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     mongodbDb: env.MONGODB_DB || 'manadent',
     corsOrigins: listed.length > 0 ? listed : DEV_ORIGINS,
     dnsServers,
+    trustProxyHops,
   };
 }
