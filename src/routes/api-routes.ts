@@ -5,14 +5,18 @@ import { requireUser } from '../auth/require-user';
 import { SessionService } from '../auth/session-service';
 import type { Repositories } from '../database/repositories';
 import { registerAccountRoutes } from './account-routes';
+import { registerAppointmentRoutes } from './appointment-routes';
 import { registerClinicRoutes } from './clinic-routes';
+import { registerDashboardRoute } from './dashboard-route';
 import { registerLoginRoute } from './login-route';
+import { registerPatientRoutes } from './patient-routes';
 import { registerServiceRoutes } from './service-routes';
 
 export type ApiDependencies = Repositories & { clock: () => Date };
 
 /** Everything under `/api`. Only the login is public; new routes belong in the protected block. */
-export async function registerApiRoutes(app: FastifyInstance, { users, sessions, clinic, services, clock }: ApiDependencies): Promise<void> {
+export async function registerApiRoutes(app: FastifyInstance, { clock, ...repositories }: ApiDependencies): Promise<void> {
+  const { users, sessions, clinic, services } = repositories;
   const sessionService = new SessionService(sessions, clock);
   app.decorateRequest('user', null);
   app.decorateRequest('token', null);
@@ -27,5 +31,8 @@ export async function registerApiRoutes(app: FastifyInstance, { users, sessions,
     registerAccountRoutes(protectedApp, { users, sessions: sessionService });
     registerClinicRoutes(protectedApp, clinic);
     registerServiceRoutes(protectedApp, services);
+    registerPatientRoutes(protectedApp, repositories);
+    registerAppointmentRoutes(protectedApp, repositories);
+    registerDashboardRoute(protectedApp, repositories, clock);
   });
 }

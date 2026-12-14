@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Collection, Db, Document, WithId } from 'mongodb';
+import type { Collection, Db, Document, Filter, WithId } from 'mongodb';
 
 import type { ListQuery } from '../http/list-query';
 
@@ -10,6 +10,9 @@ export type StoredRecord<T> = T & { id: string; createdAt: Date; updatedAt: Date
 export interface RecordRepository<T extends object> {
   list(query: ListQuery): Promise<{ items: StoredRecord<T>[]; total: number }>;
   findById(id: string): Promise<StoredRecord<T> | null>;
+  findByIds(ids: readonly string[]): Promise<StoredRecord<T>[]>;
+  findWhere(filter: Filter<Document>): Promise<StoredRecord<T>[]>;
+  count(filter: Filter<Document>): Promise<number>;
   create(input: T): Promise<StoredRecord<T>>;
   /** Sets the given top-level fields; `null` when there is no such record. */
   update(id: string, changes: Partial<T>): Promise<StoredRecord<T> | null>;
@@ -45,6 +48,20 @@ export class MongoRecordRepository<T extends object> implements RecordRepository
   public async findById(id: string): Promise<StoredRecord<T> | null> {
     const found = await this.records.findOne({ _id: id });
     return found && this.toRecord(found);
+  }
+
+  public async findByIds(ids: readonly string[]): Promise<StoredRecord<T>[]> {
+    const found = await this.records.find({ _id: { $in: [...ids] } }).toArray();
+    return found.map((document) => this.toRecord(document));
+  }
+
+  public async findWhere(filter: Filter<Document>): Promise<StoredRecord<T>[]> {
+    const found = await this.records.find(filter as Document).toArray();
+    return found.map((document) => this.toRecord(document));
+  }
+
+  public async count(filter: Filter<Document>): Promise<number> {
+    return this.records.countDocuments(filter as Document);
   }
 
   public async create(input: T): Promise<StoredRecord<T>> {

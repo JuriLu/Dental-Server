@@ -122,7 +122,7 @@ paths:
       parameters:
         - name: date
           in: query
-          description: Day to summarise (server local time). Defaults to today.
+          description: Day to summarise. Defaults to today (mock, the computer's time zone; real API, Europe/Tirane).
           schema: { type: string, format: date, example: '2026-12-11' }
       responses:
         '200':

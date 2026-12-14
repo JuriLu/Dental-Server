@@ -1,7 +1,8 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 
 import type { RecordRepository } from '../database/record-repository';
 import { type ListRules, parseListQuery } from '../http/list-query';
+import { notFound } from '../http/not-found';
 import { CURRENCIES, type Service, type ServiceBody, toService, toServiceChanges } from '../price-list/service';
 import { LANGUAGES } from '../users/user';
 
@@ -45,9 +46,6 @@ const fullBody = { ...patchBody, required: ['name', 'prices'] };
 type FullBody = ServiceBody & Pick<Service, 'name' | 'prices'>;
 type ById = { id: string };
 
-const notFound = (reply: FastifyReply): FastifyReply =>
-  reply.status(404).send({ error: 'NotFound', message: 'Service not found.' });
-
 export function registerServiceRoutes(app: FastifyInstance, services: RecordRepository<Service>): void {
   app.get<{ Querystring: Record<string, unknown> }>('/services', async (request, reply) => {
     const query = parseListQuery(request.query, LIST_RULES);
@@ -57,7 +55,7 @@ export function registerServiceRoutes(app: FastifyInstance, services: RecordRepo
   });
 
   app.get<{ Params: ById }>('/services/:id', async (request, reply) => {
-    return (await services.findById(request.params.id)) ?? notFound(reply);
+    return (await services.findById(request.params.id)) ?? notFound(reply, 'Service');
   });
 
   app.post<{ Body: FullBody }>('/services', { schema: { body: fullBody } }, async (request, reply) => {
@@ -65,14 +63,14 @@ export function registerServiceRoutes(app: FastifyInstance, services: RecordRepo
   });
 
   app.put<{ Params: ById; Body: FullBody }>('/services/:id', { schema: { body: fullBody } }, async (request, reply) => {
-    return (await services.update(request.params.id, toService(request.body))) ?? notFound(reply);
+    return (await services.update(request.params.id, toService(request.body))) ?? notFound(reply, 'Service');
   });
 
   app.patch<{ Params: ById; Body: ServiceBody }>('/services/:id', { schema: { body: patchBody } }, async (request, reply) => {
-    return (await services.update(request.params.id, toServiceChanges(request.body))) ?? notFound(reply);
+    return (await services.update(request.params.id, toServiceChanges(request.body))) ?? notFound(reply, 'Service');
   });
 
   app.delete<{ Params: ById }>('/services/:id', async (request, reply) => {
-    return (await services.remove(request.params.id)) ? {} : notFound(reply);
+    return (await services.remove(request.params.id)) ? {} : notFound(reply, 'Service');
   });
 }

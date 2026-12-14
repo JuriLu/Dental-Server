@@ -16,6 +16,7 @@ function fieldMessage({ keyword, message, params }: SchemaError): string {
   // `\S` is how a schema says "not blank".
   if (keyword === 'required' || (keyword === 'pattern' && params.pattern === '\\S')) return 'Required.';
   if (keyword === 'additionalProperties') return 'Unknown field.';
+  if (keyword === 'pattern' && String(params.pattern).includes('@')) return 'Invalid email.';
   return message ?? 'Invalid value.';
 }
 
