@@ -14,7 +14,7 @@ export class MongoDatabase implements Database {
 
   private constructor(
     private readonly client: MongoClient,
-    private readonly db: Db,
+    public readonly db: Db,
   ) {}
 
   public async ping(): Promise<void> {

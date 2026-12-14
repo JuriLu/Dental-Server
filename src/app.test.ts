@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildApp } from './app';
+import type { SessionRepository } from './auth/session-repository';
 import { loadConfig } from './config/app-config';
 import type { Database } from './database/database';
+import type { UserRepository } from './users/user-repository';
 
 const config = loadConfig({ NODE_ENV: 'test', MONGODB_URI: 'mongodb://unused' });
 const healthy: Database = { ping: async () => {}, close: async () => {} };
 const broken: Database = { ping: () => Promise.reject(new Error('down')), close: async () => {} };
+
+// These tests never reach the accounts.
+const accounts = { users: {} as UserRepository, sessions: {} as SessionRepository };
 
 const bodySchema = {
   type: 'object',
@@ -20,7 +25,7 @@ const bodySchema = {
 
 describe('buildApp', () => {
   it('reports health with security headers', async () => {
-    const app = await buildApp({ config, database: healthy });
+    const app = await buildApp({ ...accounts, config, database: healthy });
     const response = await app.inject('/health');
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ status: 'ok' });
@@ -29,12 +34,12 @@ describe('buildApp', () => {
   });
 
   it('answers 503 when the database is down', async () => {
-    const app = await buildApp({ config, database: broken });
+    const app = await buildApp({ ...accounts, config, database: broken });
     expect((await app.inject('/health')).statusCode).toBe(503);
   });
 
   it('allows only listed web origins', async () => {
-    const app = await buildApp({ config, database: healthy });
+    const app = await buildApp({ ...accounts, config, database: healthy });
     const allowed = await app.inject({ url: '/health', headers: { origin: 'http://localhost:8081' } });
     const other = await app.inject({ url: '/health', headers: { origin: 'https://evil.example' } });
     expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:8081');
@@ -48,7 +53,7 @@ describe('buildApp', () => {
     [{ name: 'a', role: 'admin' }, { role: 'Unknown field.' }],
     [{ name: 'a', items: [{ qty: '1' }] }, { 'items[0].qty': 'must be number' }],
   ])('rejects the body %j', async (payload, fields) => {
-    const app = await buildApp({ config, database: healthy });
+    const app = await buildApp({ ...accounts, config, database: healthy });
     app.post('/things', { schema: { body: bodySchema } }, async () => ({}));
     const response = await app.inject({ method: 'POST', url: '/things', payload });
     expect(response.statusCode).toBe(400);
@@ -57,7 +62,7 @@ describe('buildApp', () => {
 
   it('keeps search text and error details out of the log and the response', async () => {
     const lines: string[] = [];
-    const app = await buildApp({ config, database: healthy, logStream: { write: (line) => void lines.push(line) } });
+    const app = await buildApp({ ...accounts, config, database: healthy, logStream: { write: (line) => void lines.push(line) } });
     app.get('/boom', async () => {
       throw new Error('duplicate key: Arta Hoxha');
     });
