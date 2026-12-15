@@ -1,6 +1,6 @@
 # DMS-0006 — Real backend with MongoDB (Phase 6)
 
-**Status: approved 2026-12-14 (with the defaults in §9). Steps 1–5 of 6 done; step 6 built, not yet deployed.**
+**Status: approved 2026-12-14 (with the defaults in §9). Steps 1–5 of 6 done; step 6: server side live (2026-12-15), app side to do.**
 
 ## 1. Summary
 
