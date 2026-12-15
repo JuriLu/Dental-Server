@@ -37,9 +37,10 @@ state, HTTPS only, JPEG photos) is still to do in the app repository.
 
 ## To check after the first deploy (not verifiable from here)
 
-- **Login limit and proxy:** with `TRUST_PROXY_HOPS=1` the limit must count each caller separately. If Render puts more than one
-  proxy in front, everyone shares one counter and five wrong passwords from anyone lock everyone out for 15 minutes.
-  Test: five wrong logins from your phone, then a login from another network.
+- **Login limit and proxy (checked 2026-12-15):** Render puts three proxies in front of the server, so `TRUST_PROXY_HOPS` is `3`.
+  With 1 and 2, six wrong logins in a row never gave a `429`, because the server saw a different address each time. With 3,
+  the sixth gave `429`, and a made-up `X-Forwarded-For` header did not get around the block. If Render changes its setup,
+  repeat that test: it should give five `401` and then `429`.
 - **First request after sleep** takes about a minute.
 - Render's `/health` check and the free plan's restart behaviour.
 

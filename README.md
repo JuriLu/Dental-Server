@@ -31,6 +31,6 @@ Environment variables, or a git-ignored `.env`. Never commit real values.
 | `PORT`, `HOST` | Default `3002`, `0.0.0.0` |
 | `NODE_ENV` | `production` on the host |
 | `CORS_ORIGINS` | Web origins allowed to call the API. In production: `https://` only, plus `http://localhost:<port>` to try the web app |
-| `TRUST_PROXY_HOPS` | Proxies in front of the server (`1` on Render); the login limit needs it |
+| `TRUST_PROXY_HOPS` | Proxies in front of the server (`3` on Render, measured; see DMS-0012); the login limit needs it |
 | `DNS_SERVERS` | Only if startup fails with `ECONNREFUSED querySrv` |
 | `BACKUP_PASSPHRASE`, `BACKUP_DIR` | For `npm run backup` |
