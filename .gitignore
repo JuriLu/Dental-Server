@@ -5,3 +5,4 @@ db.before-*.json
 .env
 dist/
 coverage/
+backups/

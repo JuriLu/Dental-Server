@@ -12,6 +12,8 @@
     "api:dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "api:start": "node --env-file-if-exists=.env dist/main.js",
     "admin:create": "tsx --env-file-if-exists=.env src/scripts/create-admin.ts",
+    "backup": "tsx --env-file-if-exists=.env src/scripts/backup.ts",
+    "backup:restore": "tsx --env-file-if-exists=.env src/scripts/restore.ts",
     "import:mock": "tsx --env-file-if-exists=.env src/scripts/import-mock-data.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
