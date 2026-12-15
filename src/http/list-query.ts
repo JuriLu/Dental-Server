@@ -67,7 +67,7 @@ function parseSort(rules: ListRules, sort: string | undefined, order: string | u
   return keys;
 }
 
-/** Translates json-server's list parameters into a MongoDB query. */
+/** Translates the list parameters (`_page`, `_sort`, `_like`, ...) into a MongoDB query. */
 export function parseListQuery(query: Readonly<Record<string, unknown>>, rules: ListRules): ListQuery {
   const conditions: Filter<Document>[] = [];
   const single: Record<string, string> = {};
