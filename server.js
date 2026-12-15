@@ -39,6 +39,7 @@ server.use(jsonServer.bodyParser); // JSON bodies up to 10 MB (enough for base64
 
 const CURRENCIES = ['ALL', 'EUR'];
 const LANGUAGES = ['en', 'it', 'sq'];
+const PAYMENT_METHODS = ['cash', 'bank'];
 const PATIENT_STATUSES = ['active', 'inactive'];
 const APPOINTMENT_STATUSES = ['scheduled', 'confirmed', 'completed', 'cancelled', 'no_show'];
 const INVOICE_STATUSES = ['draft', 'issued', 'accepted', 'expired'];
@@ -410,6 +411,8 @@ function clinicSnapshot() {
     country: c.country,
     taxId: c.taxId,
     dentistName: c.dentist?.displayName,
+    dentistLicenseNo: c.dentist?.licenseNo ?? null,
+    dentistSignatureUrl: c.dentist?.signatureUrl ?? null,
     bankDetails: c.invoice?.bankDetails,
     footerNote: c.invoice?.footerNote,
   };
@@ -441,8 +444,8 @@ function computeTotals(items) {
     if (isBlank(raw.description)) fields[`items[${i}].description`] = 'Required.';
     if (!(qty > 0)) fields[`items[${i}].qty`] = 'Must be > 0.';
     if (!(unitPrice >= 0)) fields[`items[${i}].unitPrice`] = 'Must be ≥ 0.';
-    if (!(discount >= 0) || discount > qty * unitPrice) {
-      fields[`items[${i}].discount`] = 'Must be between 0 and qty × unitPrice.';
+    if (!(discount >= 0) || discount > unitPrice) {
+      fields[`items[${i}].discount`] = 'Must be between 0 and unitPrice.';
     }
     return {
       serviceId: raw.serviceId ?? null,
@@ -451,12 +454,12 @@ function computeTotals(items) {
       qty,
       unitPrice: round2(unitPrice),
       discount: round2(discount),
-      lineTotal: round2(qty * unitPrice - discount),
+      lineTotal: round2(qty * (unitPrice - discount)),
     };
   });
   if (Object.keys(fields).length) return { fields };
   const subtotal = round2(out.reduce((s, l) => s + l.qty * l.unitPrice, 0));
-  const discountTotal = round2(out.reduce((s, l) => s + l.discount, 0));
+  const discountTotal = round2(out.reduce((s, l) => s + l.qty * l.discount, 0));
   return { items: out, subtotal, discountTotal, total: round2(subtotal - discountTotal) };
 }
 
@@ -474,6 +477,10 @@ server.use('/api/invoices/:id?', (req, res, next) => {
     doc.validUntil = doc.validUntil || addDays(doc.issueDate, clinic.invoice.validityDays);
     doc.status = doc.status || 'issued';
   }
+  // PDF options: given defaults, so a body without them stays valid.
+  doc.language = doc.language ?? null;
+  doc.paymentMethod = doc.paymentMethod ?? 'cash';
+  doc.showDueDate = doc.showDueDate ?? false;
 
   const fields = {};
   const patient = doc.patientId && db.get('patients').find({ id: doc.patientId }).value();
@@ -484,9 +491,23 @@ server.use('/api/invoices/:id?', (req, res, next) => {
   if (!isDateOnly(doc.validUntil)) fields.validUntil = 'Format YYYY-MM-DD.';
   else if (isDateOnly(doc.issueDate) && doc.validUntil < doc.issueDate) fields.validUntil = 'Must be on/after issueDate.';
   if (!INVOICE_STATUSES.includes(doc.status)) fields.status = `One of: ${INVOICE_STATUSES.join(', ')}.`;
+  if (doc.language !== null && !LANGUAGES.includes(doc.language)) fields.language = `One of: ${LANGUAGES.join(', ')}.`;
+  if (!PAYMENT_METHODS.includes(doc.paymentMethod)) fields.paymentMethod = `One of: ${PAYMENT_METHODS.join(', ')}.`;
+  if (typeof doc.showDueDate !== 'boolean') fields.showDueDate = 'true or false.';
   const totals = computeTotals(doc.items);
   Object.assign(fields, totals.fields);
   if (Object.keys(fields).length) return validationError(res, fields);
+
+  // A duplicate always points at the first pro-forma of its family.
+  if (req.method === 'POST' && !isBlank(doc.appointmentId) && !db.get('appointments').find({ id: doc.appointmentId }).value()) {
+    return validationError(res, { appointmentId: 'Appointment does not exist.' });
+  }
+  let original = null;
+  if (req.method === 'POST' && !isBlank(doc.duplicateOf)) {
+    const source = db.get('invoices').find({ id: doc.duplicateOf }).value();
+    if (!source) return validationError(res, { duplicateOf: 'Invoice does not exist.' });
+    original = source.duplicateOf || source.id;
+  }
 
   stampWrite(req, existing);
   Object.assign(req.body, {
@@ -494,6 +515,9 @@ server.use('/api/invoices/:id?', (req, res, next) => {
     issueDate: doc.issueDate,
     validUntil: doc.validUntil,
     status: doc.status,
+    language: doc.language,
+    paymentMethod: doc.paymentMethod,
+    showDueDate: doc.showDueDate,
     items: totals.items,
     subtotal: totals.subtotal,
     discountTotal: totals.discountTotal,
@@ -505,11 +529,17 @@ server.use('/api/invoices/:id?', (req, res, next) => {
     req.body.number = `${clinic.invoice.prefix}-${year}-${pad(clinic.invoice.nextNumber, 4)}`;
     req.body.patientSnapshot = patientSnapshot(patient);
     req.body.clinicSnapshot = clinicSnapshot();
+    req.body.duplicateOf = original;
+    req.body.appointmentId = isBlank(doc.appointmentId) ? null : doc.appointmentId;
+    // The signed one is the client's invoice; a duplicate is left unsigned.
+    if (original) req.body.clinicSnapshot.dentistSignatureUrl = null;
     db.get('clinic').set('invoice.nextNumber', clinic.invoice.nextNumber + 1).write();
   } else {
     // Number and clinic snapshot never change; patient snapshot follows a patient change only.
     req.body.number = existing.number;
     req.body.clinicSnapshot = existing.clinicSnapshot;
+    req.body.duplicateOf = existing.duplicateOf ?? null;
+    req.body.appointmentId = existing.appointmentId ?? null;
     req.body.patientSnapshot =
       doc.patientId === existing.patientId ? existing.patientSnapshot : patientSnapshot(patient);
   }
