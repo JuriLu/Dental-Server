@@ -1,7 +1,7 @@
 # DMS-0012 — Deploy, backups and removing the mock (DMS-0006, step 6, server side)
 
 **Status: server side done 2026-12-15, not yet deployed.** Server 0.5.0-alpha.8. The app side (the "Starting the server…"
-state, HTTPS only, JPEG photos) is done in the app repository.
+state, HTTPS only, JPEG photos) is still to do in the app repository.
 
 ## What changed here
 
@@ -19,8 +19,8 @@ state, HTTPS only, JPEG photos) is done in the app repository.
 
 ## What you do
 
-1. **Atlas:** keep the cluster, and in Network Access add Render's outbound addresses for Frankfurt (shown in the Render
-   service's *Connect → Outbound* tab) once the service exists.
+1. **Atlas:** keep the cluster, and in Network Access add Render's outbound addresses for Frankfurt (Render lists them in its
+   documentation and dashboard; look for "outbound IP addresses") once the service exists.
 2. **Render:** sign in with GitHub, give it access to `Dental-Server` only, choose *New → Blueprint*, pick the repository.
    When asked, paste `MONGODB_URI` and `CORS_ORIGINS` (for now `http://localhost:8081`; add the real web address in Phase 7).
    Never paste them into chat or the repository. Check that the free instance is offered in Frankfurt.
