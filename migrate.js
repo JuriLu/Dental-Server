@@ -6,11 +6,14 @@
  * 0.4.0: invoice clinic snapshots get `dentistLicenseNo` and `dentistSignatureUrl` (null on old invoices:
  *        a snapshot is what was true when the invoice was made, so today's signature is not copied in).
  *        Invoices also get `language` (null = the app's), `paymentMethod` ('cash') and `showDueDate` (false).
+ * Unreleased: invoice discounts are per unit. Lines saved with a whole-line discount are divided by the quantity;
+ *        their totals stay. Such a line is recognised by its own total, so this is safe to repeat.
  */
 const fs = require('fs');
 const { version } = require('./package.json');
 const { SEED_SERVICE_NAMES, SERVICE_TRANSLATIONS } = require('./seed');
 
+const round2 = (n) => Math.round(n * 100) / 100;
 const EMPTY_TRANSLATIONS = { en: null, it: null, sq: null };
 
 function migrate(db, dbFile) {
@@ -44,7 +47,14 @@ function migrate(db, dbFile) {
       snapshot.dentistSignatureUrl = null;
     }
     if (oldOptions) Object.assign(invoice, { language: null, paymentMethod: 'cash', showDueDate: false });
-    if (oldSnapshot || oldOptions) invoices += 1;
+    let oldDiscounts = false;
+    for (const item of invoice.items || []) {
+      const { qty, unitPrice, discount, lineTotal } = item;
+      if (!(discount > 0) || qty === 1 || lineTotal !== round2(qty * unitPrice - discount)) continue;
+      item.discount = round2(discount / qty);
+      oldDiscounts = true;
+    }
+    if (oldSnapshot || oldOptions || oldDiscounts) invoices += 1;
   }
 
   if (services + appointments + invoices === 0) return;

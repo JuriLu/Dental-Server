@@ -444,8 +444,8 @@ function computeTotals(items) {
     if (isBlank(raw.description)) fields[`items[${i}].description`] = 'Required.';
     if (!(qty > 0)) fields[`items[${i}].qty`] = 'Must be > 0.';
     if (!(unitPrice >= 0)) fields[`items[${i}].unitPrice`] = 'Must be ≥ 0.';
-    if (!(discount >= 0) || discount > qty * unitPrice) {
-      fields[`items[${i}].discount`] = 'Must be between 0 and qty × unitPrice.';
+    if (!(discount >= 0) || discount > unitPrice) {
+      fields[`items[${i}].discount`] = 'Must be between 0 and unitPrice.';
     }
     return {
       serviceId: raw.serviceId ?? null,
@@ -454,12 +454,12 @@ function computeTotals(items) {
       qty,
       unitPrice: round2(unitPrice),
       discount: round2(discount),
-      lineTotal: round2(qty * unitPrice - discount),
+      lineTotal: round2(qty * (unitPrice - discount)),
     };
   });
   if (Object.keys(fields).length) return { fields };
   const subtotal = round2(out.reduce((s, l) => s + l.qty * l.unitPrice, 0));
-  const discountTotal = round2(out.reduce((s, l) => s + l.discount, 0));
+  const discountTotal = round2(out.reduce((s, l) => s + l.qty * l.discount, 0));
   return { items: out, subtotal, discountTotal, total: round2(subtotal - discountTotal) };
 }
 

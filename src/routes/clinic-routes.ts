@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 
 import { type Clinic, type ClinicBody, DEFAULT_CLINIC, patchClinic, replaceClinic } from '../clinic/clinic';
 import type { ClinicRepository, StoredClinic } from '../clinic/clinic-repository';
+import type { InvoiceNumbering } from '../invoices/invoice-numbering';
 import type { JsonSchema } from '../http/json-schema';
 import { CURRENCIES } from '../price-list/service';
 
@@ -53,13 +54,23 @@ const properties: Record<string, JsonSchema> = {
 const patchBody: JsonSchema = { type: 'object', additionalProperties: false, properties };
 const putBody: JsonSchema = { ...patchBody, required: ['name'] };
 
-export function registerClinicRoutes(app: FastifyInstance, clinics: ClinicRepository): void {
-  const current = async (): Promise<StoredClinic> =>
-    (await clinics.find()) ?? { ...DEFAULT_CLINIC, updatedAt: new Date(0) };
+export function registerClinicRoutes(app: FastifyInstance, clinics: ClinicRepository, numbering: InvoiceNumbering): void {
+  const stored = async (): Promise<StoredClinic> => (await clinics.find()) ?? { ...DEFAULT_CLINIC, updatedAt: new Date(0) };
+
+  /** The number shown is the one the next invoice will get, which can be ahead of what was last saved. */
+  const withNextNumber = async (clinic: StoredClinic): Promise<StoredClinic> => ({
+    ...clinic,
+    invoice: { ...clinic.invoice, nextNumber: await numbering.peek() },
+  });
+
+  const current = async (): Promise<StoredClinic> => withNextNumber(await stored());
 
   const change = async (body: ClinicBody, apply: (now: Clinic, body: ClinicBody) => Clinic): Promise<StoredClinic> => {
     const { updatedAt: _updatedAt, ...now } = await current();
-    return clinics.save(apply(now, body));
+    const saved = await clinics.save(apply(now, body));
+    // Raises the numbering if the owner chose a higher start; a stale form cannot lower it.
+    await numbering.raiseTo(saved.invoice.nextNumber);
+    return withNextNumber(saved);
   };
 
   app.get('/clinic', async () => current());

@@ -9,6 +9,7 @@ import type { IdParams, QueryParams } from '../http/types';
 import { errorBody } from '../http/error-body';
 import { GENDERS, type PatientBody, PATIENT_STATUSES, type PatientInput, toPatient } from '../patients/patient';
 import { APPOINTMENT_LIST_RULES } from './appointment-routes';
+import { INVOICE_LIST_RULES } from './invoice-routes';
 
 const PATIENT_LIST_RULES: ListRules = {
   fields: {
@@ -41,11 +42,6 @@ const PATIENT_LIST_RULES: ListRules = {
     'medicalNotes',
     'allergies.details',
   ],
-};
-
-const INVOICE_LIST_RULES: ListRules = {
-  fields: { number: 'string', issueDate: 'string', status: 'string', createdAt: 'date', updatedAt: 'date' },
-  search: ['number'],
 };
 
 const required: JsonSchema = { type: 'string', maxLength: 100, pattern: '\\S' };
