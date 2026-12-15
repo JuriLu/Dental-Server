@@ -1,6 +1,6 @@
 # DMS-0012 — Deploy, backups and removing the mock (DMS-0006, step 6, server side)
 
-**Status: server side done and live 2026-12-15.** Server 0.5.0, at https://manadent-api.onrender.com. The app side (the "Starting the server…"
+**Status: server side done and live 2026-12-15.** Server 1.0.0, at https://manadent-api.onrender.com. The app side (the "Starting the server…"
 state, HTTPS only, JPEG photos) is still to do in the app repository.
 
 ## What changed here
