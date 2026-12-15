@@ -3,12 +3,14 @@ import type { FastifyInstance } from 'fastify';
 import type { LoginThrottle } from '../auth/login-throttle';
 import { hashPassword, MAX_PASSWORD_LENGTH, verifyPassword } from '../auth/password-hasher';
 import type { SessionService } from '../auth/session-service';
+import { errorBody } from '../http/error-body';
+import type { JsonSchema } from '../http/json-schema';
 import { toPublicUser } from '../users/user';
 import type { UserRepository } from '../users/user-repository';
 
 type LoginBody = { email: string; password: string };
 
-const body = {
+const body: JsonSchema = {
   type: 'object',
   required: ['email', 'password'],
   additionalProperties: false,
@@ -30,14 +32,14 @@ export async function registerLoginRoute(app: FastifyInstance, { users, sessions
       return reply
         .status(429)
         .header('retry-after', wait)
-        .send({ error: 'TooManyRequests', message: 'Too many failed attempts. Try again later.' });
+        .send(errorBody('TooManyRequests', 'Too many failed attempts. Try again later.'));
     }
 
     const { email, password } = request.body;
     const user = await users.findByEmail(email.trim());
     const matches = await verifyPassword(password, user?.passwordHash ?? decoyHash);
     if (!user || !matches) {
-      return reply.status(401).send({ error: 'Unauthorized', message: 'Invalid email or password.' });
+      return reply.status(401).send(errorBody('Unauthorized', 'Invalid email or password.'));
     }
 
     throttle.clear(request.ip);

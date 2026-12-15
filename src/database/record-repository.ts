@@ -99,6 +99,7 @@ export class MongoRecordRepository<T extends object> implements RecordRepository
   }
 
   private toRecord({ _id, ...fields }: WithId<RecordDocument> | RecordDocument): StoredRecord<T> {
+    // The one cast: MongoDB cannot type a collection by a generic `T`, but every writer here stores a `T`.
     return { id: _id, ...(fields as unknown as T & { createdAt: Date; updatedAt: Date }) };
   }
 }

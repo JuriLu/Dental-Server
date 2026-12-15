@@ -1,9 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 
 import type { Repositories } from '../database/repositories';
+import type { JsonSchema } from '../http/json-schema';
 import { type ListRules, parseListQuery } from '../http/list-query';
 import { notFound } from '../http/not-found';
 import { takeRelated } from '../http/related';
+import type { IdParams, QueryParams } from '../http/types';
+import { errorBody } from '../http/error-body';
 import { GENDERS, type PatientBody, PATIENT_STATUSES, type PatientInput, toPatient } from '../patients/patient';
 import { APPOINTMENT_LIST_RULES } from './appointment-routes';
 
@@ -45,10 +48,10 @@ const INVOICE_LIST_RULES: ListRules = {
   search: ['number'],
 };
 
-const required = { type: 'string', maxLength: 100, pattern: '\\S' };
-const optional = (maxLength: number): object => ({ type: 'string', maxLength, nullable: true });
+const required: JsonSchema = { type: 'string', maxLength: 100, pattern: '\\S' };
+const optional = (maxLength: number): JsonSchema => ({ type: 'string', maxLength, nullable: true });
 
-const properties = {
+const properties: Record<string, JsonSchema> = {
   firstName: required,
   lastName: required,
   phone: { ...required, maxLength: 50 },
@@ -78,25 +81,23 @@ const properties = {
   status: { type: 'string', enum: PATIENT_STATUSES },
 };
 
-const patchBody = { type: 'object', additionalProperties: false, properties };
-const fullBody = { ...patchBody, required: ['firstName', 'lastName', 'phone'] };
+const patchBody: JsonSchema = { type: 'object', additionalProperties: false, properties };
+const fullBody: JsonSchema = { ...patchBody, required: ['firstName', 'lastName', 'phone'] };
 
 type FullBody = PatientBody & Pick<PatientInput, 'firstName' | 'lastName' | 'phone'>;
-type ById = { id: string };
-type AnyQuery = Record<string, unknown>;
 
 export function registerPatientRoutes(
   app: FastifyInstance,
   { patients, appointments, invoices, counters }: Repositories,
 ): void {
-  app.get<{ Querystring: AnyQuery }>('/patients', async (request, reply) => {
+  app.get<{ Querystring: QueryParams }>('/patients', async (request, reply) => {
     const query = parseListQuery(request.query, PATIENT_LIST_RULES);
     const { items, total } = await patients.list(query);
     if (query.paginated) reply.header('x-total-count', total);
     return items;
   });
 
-  app.get<{ Params: ById; Querystring: AnyQuery }>('/patients/:id', async (request, reply) => {
+  app.get<{ Params: IdParams; Querystring: QueryParams }>('/patients/:id', async (request, reply) => {
     const { related } = takeRelated(request.query, '_embed', ['appointments', 'invoices']);
     const patient = await patients.findById(request.params.id);
     if (!patient) return notFound(reply, 'Patient');
@@ -108,13 +109,13 @@ export function registerPatientRoutes(
     };
   });
 
-  app.get<{ Params: ById; Querystring: AnyQuery }>('/patients/:id/appointments', async (request) => {
+  app.get<{ Params: IdParams; Querystring: QueryParams }>('/patients/:id/appointments', async (request) => {
     const query = parseListQuery(request.query, APPOINTMENT_LIST_RULES);
     const filter = { $and: [query.filter, { patientId: request.params.id }] };
     return (await appointments.list({ ...query, filter })).items;
   });
 
-  app.get<{ Params: ById; Querystring: AnyQuery }>('/patients/:id/invoices', async (request) => {
+  app.get<{ Params: IdParams; Querystring: QueryParams }>('/patients/:id/invoices', async (request) => {
     const query = parseListQuery(request.query, INVOICE_LIST_RULES);
     const filter = { $and: [query.filter, { patientId: request.params.id }] };
     return (await invoices.list({ ...query, filter })).items;
@@ -125,20 +126,20 @@ export function registerPatientRoutes(
     return reply.status(201).send(await patients.create({ ...toPatient(request.body), code }));
   });
 
-  app.put<{ Params: ById; Body: FullBody }>('/patients/:id', { schema: { body: fullBody } }, async (request, reply) => {
+  app.put<{ Params: IdParams; Body: FullBody }>('/patients/:id', { schema: { body: fullBody } }, async (request, reply) => {
     return (await patients.update(request.params.id, toPatient(request.body))) ?? notFound(reply, 'Patient');
   });
 
-  app.patch<{ Params: ById; Body: PatientBody }>('/patients/:id', { schema: { body: patchBody } }, async (request, reply) => {
+  app.patch<{ Params: IdParams; Body: PatientBody }>('/patients/:id', { schema: { body: patchBody } }, async (request, reply) => {
     return (await patients.update(request.params.id, request.body)) ?? notFound(reply, 'Patient');
   });
 
-  app.delete<{ Params: ById }>('/patients/:id', async (request, reply) => {
+  app.delete<{ Params: IdParams }>('/patients/:id', async (request, reply) => {
     const own = { patientId: request.params.id };
     const [booked, billed] = await Promise.all([appointments.count(own), invoices.count(own)]);
     if (booked || billed) {
       const message = `Patient has ${booked} appointment(s) and ${billed} invoice(s). Set status to "inactive" instead.`;
-      return reply.status(409).send({ error: 'Conflict', message });
+      return reply.status(409).send(errorBody('Conflict', message));
     }
     return (await patients.remove(request.params.id)) ? {} : notFound(reply, 'Patient');
   });

@@ -1,4 +1,4 @@
-import { LANGUAGES, type Language } from '../users/user';
+import type { Language } from '../users/user';
 
 export type Currency = 'ALL' | 'EUR';
 export const CURRENCIES: readonly Currency[] = ['ALL', 'EUR'];
@@ -24,7 +24,9 @@ export type ServiceBody = {
 
 /** Always all three languages, and a blank name means none. */
 function cleanTranslations(given: ServiceBody['translations']): Service['translations'] {
-  return Object.fromEntries(LANGUAGES.map((l) => [l, given?.[l]?.trim() || null])) as Service['translations'];
+  const clean = (language: Language): string | null => given?.[language]?.trim() || null;
+  // Written out, so adding a language fails to compile until it is handled here.
+  return { en: clean('en'), it: clean('it'), sq: clean('sq') };
 }
 
 /** For create and replace; the schema has already required `name` and `prices`. */

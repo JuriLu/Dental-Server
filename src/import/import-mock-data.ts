@@ -15,7 +15,7 @@ export type ImportResult = { clinic: boolean; services: number };
 export async function importMockData(
   data: MockData,
   clinics: ClinicRepository,
-  services: RecordRepository<Service>,
+  services: Pick<RecordRepository<Service>, 'hasHistory' | 'create'>,
 ): Promise<ImportResult> {
   const result: ImportResult = { clinic: false, services: 0 };
 

@@ -33,20 +33,29 @@ export type AppointmentBody = {
 export type FullAppointmentBody = AppointmentBody &
   Required<Pick<AppointmentBody, 'patientId' | 'start' | 'end' | 'reasons'>>;
 
+function toReasons(reasons: NonNullable<AppointmentBody['reasons']>): AppointmentReason[] {
+  return reasons.map((r) => ({ serviceId: r.serviceId || null, label: r.label.trim() }));
+}
+
 /** Only the fields that were sent, in their stored form. */
 export function toAppointmentChanges({ start, end, reasons, ...rest }: AppointmentBody): Partial<Appointment> {
   return {
     ...rest,
     ...(start !== undefined && { start: new Date(start) }),
     ...(end !== undefined && { end: new Date(end) }),
-    ...(reasons && { reasons: reasons.map((r) => ({ serviceId: r.serviceId || null, label: r.label.trim() })) }),
+    ...(reasons && { reasons: toReasons(reasons) }),
   };
 }
 
-export function toAppointment(body: FullAppointmentBody): Appointment {
-  const { patientId, start, end, reasons } = body;
-  const changes = toAppointmentChanges({ start, end, reasons });
-  return { patientId, status: body.status ?? 'scheduled', notes: body.notes ?? null, ...changes } as Appointment;
+export function toAppointment({ patientId, start, end, reasons, status, notes }: FullAppointmentBody): Appointment {
+  return {
+    patientId,
+    start: new Date(start),
+    end: new Date(end),
+    reasons: toReasons(reasons),
+    status: status ?? 'scheduled',
+    notes: notes ?? null,
+  };
 }
 
 export function assertEndsAfterStart({ start, end }: Pick<Appointment, 'start' | 'end'>): void {

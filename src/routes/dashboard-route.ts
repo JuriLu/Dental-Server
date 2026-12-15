@@ -1,13 +1,33 @@
 import type { FastifyInstance } from 'fastify';
 
-import { APPOINTMENT_STATUSES, type Appointment } from '../appointments/appointment';
+import type { Appointment, AppointmentStatus } from '../appointments/appointment';
 import type { StoredRecord } from '../database/record-repository';
 import type { Repositories } from '../database/repositories';
+import type { JsonSchema } from '../http/json-schema';
+import type { Patient } from '../patients/patient';
 import { clinicDate, clinicDayRange } from '../time/clinic-time';
 
 const UPCOMING_COUNT = 5;
 
-const querystring = {
+/** The few patient fields the dashboard shows next to an appointment. */
+export type PatientSummary = Pick<
+  StoredRecord<Patient>,
+  'id' | 'code' | 'firstName' | 'lastName' | 'phone' | 'photoUrl' | 'allergies'
+>;
+
+export type DashboardAppointment = StoredRecord<Appointment> & { patient: PatientSummary | undefined };
+
+export type DashboardResponse = {
+  /** `YYYY-MM-DD` at the clinic. */
+  date: string;
+  appointments: { total: number } & Record<AppointmentStatus, number>;
+  nextAppointment: DashboardAppointment | null;
+  today: DashboardAppointment[];
+  upcoming: DashboardAppointment[];
+  patients: { total: number; active: number };
+};
+
+const querystring: JsonSchema = {
   type: 'object',
   additionalProperties: false,
   properties: { date: { type: 'string', format: 'date' } },
@@ -20,7 +40,7 @@ export function registerDashboardRoute(
   { appointments, patients }: Repositories,
   clock: () => Date,
 ): void {
-  app.get<{ Querystring: { date?: string } }>('/dashboard', { schema: { querystring } }, async (request) => {
+  app.get<{ Querystring: { date?: string } }>('/dashboard', { schema: { querystring } }, async (request): Promise<DashboardResponse> => {
     const now = clock();
     const today = clinicDate(now);
     const date = request.query.date ?? today;
@@ -40,19 +60,18 @@ export function registerDashboardRoute(
 
     const ids = [...ofDay.items, ...upcoming.items].map((a) => a.patientId);
     const found = await patients.findByIds(ids);
-    const summaries = new Map(
+    const summaries = new Map<string, PatientSummary>(
       found.map(({ id, code, firstName, lastName, phone, photoUrl, allergies }) => [
         id,
         { id, code, firstName, lastName, phone, photoUrl, allergies },
       ]),
     );
-    const withPatient = (a: StoredRecord<Appointment>): object => ({ ...a, patient: summaries.get(a.patientId) });
+    const withPatient = (a: StoredRecord<Appointment>): DashboardAppointment => ({ ...a, patient: summaries.get(a.patientId) });
 
     // On today, an appointment that has ended is no longer "next".
     const next = ofDay.items.find((a) => isOpen(a) && (date !== today || a.end >= now));
-    const counts = Object.fromEntries(
-      APPOINTMENT_STATUSES.map((status) => [status, ofDay.items.filter((a) => a.status === status).length]),
-    );
+    const counts: Record<AppointmentStatus, number> = { scheduled: 0, confirmed: 0, completed: 0, cancelled: 0, no_show: 0 };
+    for (const { status } of ofDay.items) counts[status] += 1;
 
     return {
       date,

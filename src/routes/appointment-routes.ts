@@ -12,9 +12,11 @@ import {
 import type { StoredRecord } from '../database/record-repository';
 import type { Repositories } from '../database/repositories';
 import { InvalidFieldsError } from '../http/invalid-fields-error';
+import type { JsonSchema } from '../http/json-schema';
 import { type ListRules, parseListQuery } from '../http/list-query';
 import { notFound } from '../http/not-found';
 import { takeRelated } from '../http/related';
+import type { IdParams, QueryParams } from '../http/types';
 import type { Patient } from '../patients/patient';
 
 export const APPOINTMENT_LIST_RULES: ListRules = {
@@ -22,9 +24,9 @@ export const APPOINTMENT_LIST_RULES: ListRules = {
   search: ['reasons.label', 'notes'],
 };
 
-const dateTime = { type: 'string', format: 'date-time' };
+const dateTime: JsonSchema = { type: 'string', format: 'date-time' };
 
-const properties = {
+const properties: Record<string, JsonSchema> = {
   patientId: { type: 'string', maxLength: 100, pattern: '\\S' },
   start: dateTime,
   end: dateTime,
@@ -46,11 +48,9 @@ const properties = {
   notes: { type: 'string', maxLength: 10_000, nullable: true },
 };
 
-const patchBody = { type: 'object', additionalProperties: false, properties };
-const fullBody = { ...patchBody, required: ['patientId', 'start', 'end', 'reasons'] };
+const patchBody: JsonSchema = { type: 'object', additionalProperties: false, properties };
+const fullBody: JsonSchema = { ...patchBody, required: ['patientId', 'start', 'end', 'reasons'] };
 
-type ById = { id: string };
-type AnyQuery = Record<string, unknown>;
 type WithPatient = StoredRecord<Appointment> & { patient?: StoredRecord<Patient> | undefined };
 
 export function registerAppointmentRoutes(app: FastifyInstance, { appointments, patients }: Repositories): void {
@@ -73,7 +73,7 @@ export function registerAppointmentRoutes(app: FastifyInstance, { appointments, 
     return appointment;
   };
 
-  app.get<{ Querystring: AnyQuery }>('/appointments', async (request, reply) => {
+  app.get<{ Querystring: QueryParams }>('/appointments', async (request, reply) => {
     const { related, rest } = takeRelated(request.query, '_expand', ['patient']);
     const query = parseListQuery(rest, APPOINTMENT_LIST_RULES);
     const { items, total } = await appointments.list(query);
@@ -81,7 +81,7 @@ export function registerAppointmentRoutes(app: FastifyInstance, { appointments, 
     return related.has('patient') ? withPatients(items) : items;
   });
 
-  app.get<{ Params: ById; Querystring: AnyQuery }>('/appointments/:id', async (request, reply) => {
+  app.get<{ Params: IdParams; Querystring: QueryParams }>('/appointments/:id', async (request, reply) => {
     const { related } = takeRelated(request.query, '_expand', ['patient']);
     const found = await appointments.findById(request.params.id);
     if (!found) return notFound(reply, 'Appointment');
@@ -92,7 +92,7 @@ export function registerAppointmentRoutes(app: FastifyInstance, { appointments, 
     return reply.status(201).send(await appointments.create(await prepare(request.body)));
   });
 
-  app.put<{ Params: ById; Body: FullAppointmentBody }>(
+  app.put<{ Params: IdParams; Body: FullAppointmentBody }>(
     '/appointments/:id',
     { schema: { body: fullBody } },
     async (request, reply) => {
@@ -101,7 +101,7 @@ export function registerAppointmentRoutes(app: FastifyInstance, { appointments, 
     },
   );
 
-  app.patch<{ Params: ById; Body: AppointmentBody }>(
+  app.patch<{ Params: IdParams; Body: AppointmentBody }>(
     '/appointments/:id',
     { schema: { body: patchBody } },
     async (request, reply) => {
@@ -114,7 +114,7 @@ export function registerAppointmentRoutes(app: FastifyInstance, { appointments, 
     },
   );
 
-  app.delete<{ Params: ById }>('/appointments/:id', async (request, reply) => {
+  app.delete<{ Params: IdParams }>('/appointments/:id', async (request, reply) => {
     return (await appointments.remove(request.params.id)) ? {} : notFound(reply, 'Appointment');
   });
 }

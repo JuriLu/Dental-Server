@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
+import { errorBody } from '../http/error-body';
 import type { StoredUser } from '../users/user';
 import type { UserRepository } from '../users/user-repository';
 import type { SessionService } from './session-service';
@@ -21,7 +22,7 @@ export function requireUser(sessions: SessionService, users: UserRepository) {
     const userId = token ? await sessions.resolve(token) : null;
     const user = userId ? await users.findById(userId) : null;
     if (!token || !user) {
-      return reply.status(401).send({ error: 'Unauthorized', message: 'Missing or invalid token.' });
+      return reply.status(401).send(errorBody('Unauthorized', 'Missing or invalid token.'));
     }
     request.user = user;
     request.token = token;
