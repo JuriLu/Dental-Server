@@ -71,10 +71,10 @@ describe('invoices', () => {
       showDueDate: false,
       language: null,
       duplicateOf: null,
-      items: [{ ...filling, serviceId: null, lineTotal: 100 }],
+      items: [{ ...filling, serviceId: null, lineTotal: 99 }],
       subtotal: 101,
-      discountTotal: 1,
-      total: 100,
+      discountTotal: 2,
+      total: 99,
       patientSnapshot: { code: 'P-0001', firstName: 'Arta', email: null },
       clinicSnapshot: { name: 'Clinic A', dentistName: 'Dr. Juri', dentistSignatureUrl: 'sig' },
     });
@@ -148,6 +148,17 @@ describe('invoices', () => {
     const patched = await send('PATCH', `/invoices/${id}`, { status: 'accepted' });
     expect(patched.json()).toMatchObject({ status: 'accepted', total: 300, number });
     expect((await send('PATCH', `/invoices/${id}`, { items: [{ description: 'X', qty: 2, unitPrice: 5 }] })).json().total).toBe(10);
+  });
+
+  it('keeps the amounts of an invoice saved with whole-line discounts when its status changes', async () => {
+    const { id } = await issue(await addPatient());
+    const item = { serviceId: null, description: 'Cleaning', tooth: null, qty: 3, unitPrice: 4000, discount: 2000, lineTotal: 10000 };
+    await repositories.invoices.update(id, { items: [item], subtotal: 12000, discountTotal: 2000, total: 10000 });
+
+    const shown = { items: [{ discount: 666.67, lineTotal: 10000 }], discountTotal: 2000, total: 10000 };
+    expect((await send('GET', `/invoices/${id}`)).json()).toMatchObject(shown);
+    expect((await send('PATCH', `/invoices/${id}`, { status: 'accepted' })).json()).toMatchObject({ ...shown, status: 'accepted' });
+    expect((await send('GET', `/invoices/${id}`)).json()).toMatchObject(shown);
   });
 
   it('refreshes the patient snapshot only when the invoice moves to another patient', async () => {

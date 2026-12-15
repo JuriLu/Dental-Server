@@ -924,14 +924,14 @@ components:
         tooth: { type: string, nullable: true, example: '36, 37', description: 'FDI tooth numbers, comma separated' }
         qty: { type: number, minimum: 0, exclusiveMinimum: true, example: 1 }
         unitPrice: { type: number, minimum: 0, example: 15000 }
-        discount: { type: number, minimum: 0, default: 0, description: Amount (not %) in invoice currency }
+        discount: { type: number, minimum: 0, default: 0, description: 'Off the price of ONE unit, as an amount (not %) in the invoice currency; at most unitPrice' }
 
     InvoiceItem:
       allOf:
         - $ref: '#/components/schemas/InvoiceItemInput'
         - type: object
           properties:
-            lineTotal: { type: number, readOnly: true, description: qty × unitPrice − discount }
+            lineTotal: { type: number, readOnly: true, description: qty × (unitPrice − discount) }
 
     InvoiceInput:
       type: object
@@ -971,7 +971,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/InvoiceItem' }
         subtotal: { type: number, readOnly: true }
-        discountTotal: { type: number, readOnly: true }
+        discountTotal: { type: number, readOnly: true, description: Sum of qty × discount }
         total: { type: number, readOnly: true }
         patientSnapshot:
           type: object

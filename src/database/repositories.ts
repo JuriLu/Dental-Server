@@ -3,7 +3,7 @@ import type { Db } from 'mongodb';
 import type { Appointment } from '../appointments/appointment';
 import { MongoSessionRepository, type SessionRepository } from '../auth/session-repository';
 import { type ClinicRepository, MongoClinicRepository } from '../clinic/clinic-repository';
-import type { Invoice } from '../invoices/invoice';
+import { type Invoice, withUnitDiscounts } from '../invoices/invoice';
 import type { Patient } from '../patients/patient';
 import type { Service } from '../price-list/service';
 import { MongoUserRepository, type UserRepository } from '../users/user-repository';
@@ -43,7 +43,7 @@ export async function createRepositories(db: Db): Promise<Repositories> {
     services: new MongoRecordRepository<Service>(db, 'services'),
     patients: new MongoRecordRepository<Patient>(db, 'patients'),
     appointments: new MongoRecordRepository<Appointment>(db, 'appointments'),
-    invoices: new MongoRecordRepository<Invoice>(db, 'invoices'),
+    invoices: new MongoRecordRepository<Invoice>(db, 'invoices', withUnitDiscounts),
     counters: new MongoCounters(db),
   };
 }

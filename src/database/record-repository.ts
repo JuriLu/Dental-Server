@@ -29,7 +29,12 @@ export class MongoRecordRepository<T extends object> implements RecordRepository
   private readonly records: Collection<RecordDocument>;
   private readonly trash: Collection<TrashDocument>;
 
-  public constructor(db: Db, private readonly name: string) {
+  /** `upgrade` brings a record saved by an older version to the current shape each time it is read. */
+  public constructor(
+    db: Db,
+    private readonly name: string,
+    private readonly upgrade: (record: StoredRecord<T>) => StoredRecord<T> = (record) => record,
+  ) {
     this.records = db.collection<RecordDocument>(name);
     this.trash = db.collection<TrashDocument>('trash');
   }
@@ -100,6 +105,6 @@ export class MongoRecordRepository<T extends object> implements RecordRepository
 
   private toRecord({ _id, ...fields }: WithId<RecordDocument> | RecordDocument): StoredRecord<T> {
     // The one cast: MongoDB cannot type a collection by a generic `T`, but every writer here stores a `T`.
-    return { id: _id, ...(fields as unknown as T & { createdAt: Date; updatedAt: Date }) };
+    return this.upgrade({ id: _id, ...(fields as unknown as T & { createdAt: Date; updatedAt: Date }) });
   }
 }

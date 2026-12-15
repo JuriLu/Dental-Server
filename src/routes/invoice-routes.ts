@@ -18,6 +18,7 @@ import {
   type Invoice,
   type InvoiceBody,
   PAYMENT_METHODS,
+  type PricedItems,
   snapshotClinic,
   snapshotPatient,
 } from '../invoices/invoice';
@@ -104,8 +105,12 @@ export function registerInvoiceRoutes(
   };
 
   /** `number`, `clinicSnapshot` and `duplicateOf` never change; the patient snapshot follows a change of patient. */
-  const revise = async (existing: StoredRecord<Invoice>, body: FullInvoiceBody): Promise<StoredRecord<Invoice> | null> => {
-    const fields = completeInvoice(body, existing);
+  const revise = async (
+    existing: StoredRecord<Invoice>,
+    body: FullInvoiceBody,
+    amounts: Partial<PricedItems> = {},
+  ): Promise<StoredRecord<Invoice> | null> => {
+    const fields = { ...completeInvoice(body, existing), ...amounts };
     const patient = await findPatient(fields.patientId);
     const patientSnapshot = fields.patientId === existing.patientId ? existing.patientSnapshot : snapshotPatient(patient);
     return invoices.update(existing.id, { ...fields, patientSnapshot });
@@ -160,6 +165,11 @@ export function registerInvoiceRoutes(
     const existing = await invoices.findById(request.params.id);
     if (!existing) return notFound(reply, 'Invoice');
     const { duplicateOf: _duplicateOf, ...changes } = request.body;
+    if (!changes.items) {
+      // The lines are not part of this change, so their amounts stay exactly as issued.
+      const { items, subtotal, discountTotal, total } = existing;
+      return (await revise(existing, { ...existing, ...changes, items }, { items, subtotal, discountTotal, total })) ?? notFound(reply, 'Invoice');
+    }
     return (await revise(existing, { ...existing, ...changes })) ?? notFound(reply, 'Invoice');
   });
 

@@ -16,6 +16,7 @@ export type InvoiceItemBody = {
   tooth?: string | null;
   qty: number;
   unitPrice: number;
+  /** Off the price of one unit, in the invoice's currency. */
   discount?: number;
 };
 
@@ -110,13 +111,16 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
+/** The lines and every amount that follows from them. */
+export type PricedItems = Pick<InvoiceFields, 'items' | 'subtotal' | 'discountTotal' | 'total'>;
+
 /** Checks the lines and works out every amount. Amounts are computed here; the client's are never trusted. */
-export function priceItems(lines: readonly InvoiceItemBody[]): Pick<InvoiceFields, 'items' | 'subtotal' | 'discountTotal' | 'total'> {
+export function priceItems(lines: readonly InvoiceItemBody[]): PricedItems {
   const problems: Record<string, string> = {};
   const items = lines.map((line, i): InvoiceItem => {
     const { qty, unitPrice, discount = 0 } = line;
     if (!(qty > 0)) problems[`items[${i}].qty`] = 'Must be > 0.';
-    if (discount > qty * unitPrice) problems[`items[${i}].discount`] = 'Must be between 0 and qty × unitPrice.';
+    if (discount > unitPrice) problems[`items[${i}].discount`] = 'Must be between 0 and unitPrice.';
     return {
       serviceId: line.serviceId ?? null,
       description: line.description.trim(),
@@ -124,14 +128,27 @@ export function priceItems(lines: readonly InvoiceItemBody[]): Pick<InvoiceField
       qty,
       unitPrice: round2(unitPrice),
       discount: round2(discount),
-      lineTotal: round2(qty * unitPrice - discount),
+      lineTotal: round2(qty * (unitPrice - discount)),
     };
   });
   if (Object.keys(problems).length > 0) throw new InvalidFieldsError(problems);
 
   const subtotal = round2(items.reduce((sum, line) => sum + line.qty * line.unitPrice, 0));
-  const discountTotal = round2(items.reduce((sum, line) => sum + line.discount, 0));
+  const discountTotal = round2(items.reduce((sum, line) => sum + line.qty * line.discount, 0));
   return { items, subtotal, discountTotal, total: round2(subtotal - discountTotal) };
+}
+
+/**
+ * Reads an invoice saved when a discount was for the whole line: shows it per unit, with every total as it was.
+ * Such a line is recognised by its own total, so an invoice already per unit comes back unchanged.
+ */
+export function withUnitDiscounts<T extends Pick<Invoice, 'items'>>(invoice: T): T {
+  const items = invoice.items.map((item) => {
+    const { qty, unitPrice, discount, lineTotal } = item;
+    const wholeLine = discount > 0 && qty !== 1 && lineTotal === round2(qty * unitPrice - discount);
+    return wholeLine ? { ...item, discount: round2(discount / qty) } : item;
+  });
+  return { ...invoice, items };
 }
 
 /** Fills in what the client left out, checks the dates and prices the lines. */
