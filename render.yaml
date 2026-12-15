@@ -1,0 +1,22 @@
+# Render blueprint: the hosted API. Secrets are not here; Render asks for them when the blueprint is created.
+services:
+  - type: web
+    name: manadent-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: master
+    # Render installs without dev dependencies when NODE_ENV is production; the build needs TypeScript.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUST_PROXY_HOPS
+        value: '1'
