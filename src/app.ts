@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { AppConfig } from './config/app-config';
 import type { Database } from './database/database';
 import type { Repositories } from './database/repositories';
+import { errorBody } from './http/error-body';
 import { errorHandler } from './http/error-handler';
 import { registerApiRoutes } from './routes/api-routes';
 import { registerHealthRoute } from './routes/health-route';
@@ -47,7 +48,7 @@ export async function buildApp({
 
   app.setErrorHandler(errorHandler);
   app.setNotFoundHandler((_request, reply) =>
-    reply.status(404).send({ error: 'NotFound', message: 'Resource not found.' }),
+    reply.status(404).send(errorBody('NotFound', 'Resource not found.')),
   );
 
   await app.register(helmet);

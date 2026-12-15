@@ -2,16 +2,17 @@ import type { FastifyInstance } from 'fastify';
 
 import { type Clinic, type ClinicBody, DEFAULT_CLINIC, patchClinic, replaceClinic } from '../clinic/clinic';
 import type { ClinicRepository, StoredClinic } from '../clinic/clinic-repository';
+import type { JsonSchema } from '../http/json-schema';
 import { CURRENCIES } from '../price-list/service';
 
-const text = (maxLength: number): object => ({ type: 'string', maxLength });
-const optional = (maxLength: number): object => ({ type: 'string', maxLength, nullable: true });
+const text = (maxLength: number): JsonSchema => ({ type: 'string', maxLength });
+const optional = (maxLength: number): JsonSchema => ({ type: 'string', maxLength, nullable: true });
 /** A data URL or link. The 2 MB body limit is the real ceiling. */
-const image = { type: 'string', nullable: true };
-const notBlank = { type: 'string', maxLength: 200, pattern: '\\S' };
-const time = { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' };
+const image: JsonSchema = { type: 'string', nullable: true };
+const notBlank: JsonSchema = { type: 'string', maxLength: 200, pattern: '\\S' };
+const time: JsonSchema = { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' };
 
-const properties = {
+const properties: Record<string, JsonSchema> = {
   name: notBlank,
   logoUrl: image,
   phone: text(50),
@@ -49,8 +50,8 @@ const properties = {
   },
 };
 
-const patchBody = { type: 'object', additionalProperties: false, properties };
-const putBody = { ...patchBody, required: ['name'] };
+const patchBody: JsonSchema = { type: 'object', additionalProperties: false, properties };
+const putBody: JsonSchema = { ...patchBody, required: ['name'] };
 
 export function registerClinicRoutes(app: FastifyInstance, clinics: ClinicRepository): void {
   const current = async (): Promise<StoredClinic> =>

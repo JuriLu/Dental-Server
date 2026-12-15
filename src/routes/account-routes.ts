@@ -1,13 +1,15 @@
 import type { FastifyInstance } from 'fastify';
 
+import { errorBody } from '../http/error-body';
+import type { JsonSchema } from '../http/json-schema';
 import { signedIn } from '../auth/require-user';
 import type { SessionService } from '../auth/session-service';
 import { LANGUAGES, toPublicUser, type UserPatch } from '../users/user';
 import { EmailTakenError, type UserRepository } from '../users/user-repository';
 
-const name = { type: 'string', maxLength: 100 };
+const name: JsonSchema = { type: 'string', maxLength: 100 };
 
-const patchBody = {
+const patchBody: JsonSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
@@ -40,12 +42,11 @@ export function registerAccountRoutes(app: FastifyInstance, { users, sessions }:
   app.patch<{ Body: UserPatch }>('/me', { schema: { body: patchBody } }, async (request, reply) => {
     try {
       const updated = await users.update(signedIn(request).user.id, request.body);
-      if (!updated) return reply.status(404).send({ error: 'NotFound', message: 'User not found.' });
+      if (!updated) return reply.status(404).send(errorBody('NotFound', 'User not found.'));
       return toPublicUser(updated);
     } catch (error) {
       if (!(error instanceof EmailTakenError)) throw error;
-      const fields = { email: 'Already in use.' };
-      return reply.status(400).send({ error: 'ValidationError', message: 'Some fields are invalid.', fields });
+      return reply.status(400).send(errorBody('ValidationError', 'Some fields are invalid.', { email: 'Already in use.' }));
     }
   });
 }
