@@ -18,5 +18,7 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      # Measured on 2026-12-15: Render has three proxies in front of the server. With fewer, the login limit sees a
+      # different address on every request and never blocks; with more, callers could invent their own address.
       - key: TRUST_PROXY_HOPS
-        value: '1'
+        value: '3'

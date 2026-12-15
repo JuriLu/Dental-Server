@@ -1,6 +1,6 @@
 # DMS-0012 — Deploy, backups and removing the mock (DMS-0006, step 6, server side)
 
-**Status: server side done 2026-12-15, not yet deployed.** Server 0.5.0-alpha.8. The app side (the "Starting the server…"
+**Status: server side done and live 2026-12-15.** Server 1.0.0, at https://manadent-api.onrender.com. The app side (the "Starting the server…"
 state, HTTPS only, JPEG photos) is still to do in the app repository.
 
 ## What changed here
@@ -35,11 +35,12 @@ state, HTTPS only, JPEG photos) is still to do in the app repository.
    Tick "Run task as soon as possible after a scheduled start is missed", since the PC is not always on.
 7. **Test on the phone** at the end.
 
-## To check after the first deploy (not verifiable from here)
+## Checked after the first deploy
 
-- **Login limit and proxy:** with `TRUST_PROXY_HOPS=1` the limit must count each caller separately. If Render puts more than one
-  proxy in front, everyone shares one counter and five wrong passwords from anyone lock everyone out for 15 minutes.
-  Test: five wrong logins from your phone, then a login from another network.
+- **Login limit and proxy (checked 2026-12-15):** Render puts three proxies in front of the server, so `TRUST_PROXY_HOPS` is `3`.
+  With 1 and 2, six wrong logins in a row never gave a `429`, because the server saw a different address each time. With 3,
+  the sixth gave `429`, and a made-up `X-Forwarded-For` header did not get around the block. If Render changes its setup,
+  repeat that test: it should give five `401` and then `429`.
 - **First request after sleep** takes about a minute.
 - Render's `/health` check and the free plan's restart behaviour.
 
@@ -49,8 +50,25 @@ state, HTTPS only, JPEG photos) is still to do in the app repository.
 - Backups stay on your PC only. Copy `backups/` to another place (cloud drive, USB) if the PC itself is a risk.
 - Backups keep patients erased by the 90-day rule until the file is removed (the last 30 are kept), as noted in DMS-0009.
 
+## Progress (2026-12-15)
+
+| Step | Result |
+|---|---|
+| Atlas Network Access | Render's two Frankfurt outbound ranges added next to the owner's PC. The first deploy failed with `MongoServerSelectionError` until then |
+| Render service | Created from the blueprint (free plan, Frankfurt, `master`); `/health` answers 200, `/api/patients` without a login 401 |
+| Admin login | Created with `npm run admin:create`; login works from the web app and from the phone |
+| Login limit | `TRUST_PROXY_HOPS` 1 and 2 never blocked; **3** blocks the sixth wrong login and a forged `X-Forwarded-For` does not help |
+| Backup | `npm run backup` saved all collections; the file opens |
+| Restore rehearsal | Restored into `manadent-restore-test`; the counts matched the backup exactly (the test database was then dropped) |
+| Daily backup | Windows Task Scheduler task, run once by hand; the log shows a good backup |
+
+Things to remember:
+- In Git Bash, write the backup path with forward slashes (`backups/file.backup`); a backslash is swallowed.
+- If the PC's public IP changes, Atlas refuses it (`MongoServerSelectionError`) until the new address is added in Network Access.
+- Upgrading the Render instance needs no code change; set `plan: starter` in `render.yaml` too, so a blueprint sync does not undo it.
+
 ## Verified
 
-`npm run check` (286 tests), `npm run build` and `npm audit --omit=dev` pass. `npm run backup` and `backup:restore` ran
-against a throwaway local database: backup, `--check`, restore into a new name, refusal to restore into a non-empty database,
-refusal of a wrong passphrase. **Not** verified: Atlas, Render, the Task Scheduler setup, the CI workflow.
+`npm run check` (286 tests), `npm run build` and `npm audit --omit=dev` pass, and the steps above were run against Atlas and
+Render. **Not** verified: the CI workflow on the Render-related changes after the last merge, and Render's behaviour after a
+long idle period beyond the first wake-up.
