@@ -1,6 +1,6 @@
 # DMS-0006 — Real backend with MongoDB (Phase 6)
 
-**Status: approved 2026-12-14 (with the defaults in §9). Steps 1–5 of 6 done; step 6 built, not yet deployed.**
+**Status: approved 2026-12-14 (with the defaults in §9). Steps 1–5 of 6 done; step 6: server side live (2026-12-15), app side to do.**
 
 ## 1. Summary
 
@@ -10,7 +10,7 @@ go online. The app keeps the same contract (`openapi.yaml`), so screens do not c
 **Done when:** the Android app and the local web app work against the hosted API with every current feature, the security
 items in §4 are tested, and a backup has been restored successfully at least once.
 
-**Not in this phase:** web hosting, APK release, over-the-air updates, `1.0.0` (all Phase 7).
+**Not in this phase:** web hosting, APK release, over-the-air updates (all Phase 7). The server itself went `1.0.0` on 2026-12-15, once it was live.
 
 ## 2. Already set up (2026-12-14)
 
@@ -94,7 +94,7 @@ Each step ends with passing tests. The mock stays usable until step 6.
 6. Deploy to Render; point the app at it; "Starting the server…" state; HTTPS only in production builds; JPEG photos;
    backup and restore; remove the mock; update the docs
 
-**Versions:** server 0.4.0 → 0.5.0, app 0.7.0 → 0.8.0 (new features while still `0.x`).
+**Versions:** server 0.4.0 → 1.0.0 (owner's decision, 2026-12-15, when it went live), app 0.7.0 → 0.8.0 (new features while still `0.x`).
 
 ## 8. What the owner does
 
