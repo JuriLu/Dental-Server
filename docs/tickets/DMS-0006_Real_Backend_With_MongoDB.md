@@ -1,6 +1,6 @@
 # DMS-0006 — Real backend with MongoDB (Phase 6)
 
-**Status: approved 2026-12-14 (with the defaults in §9). Steps 1–4 of 6 done.**
+**Status: approved 2026-12-14 (with the defaults in §9). Steps 1–5 of 6 done.**
 
 ## 1. Summary
 
@@ -141,6 +141,6 @@ cluster successfully. **Not** verified: the CI workflow.
 On the owner's PC, Node asks a DNS server that does not answer (`ECONNREFUSED querySrv`), so the local `.env` sets
 `DNS_SERVERS` (see `.env.example`). A failed start prints the error type and code only.
 
-**Step 2 (auth):** see [DMS-0007](./DMS-0007_Auth.md). **Step 3 (clinic and services):** see [DMS-0008](./DMS-0008_Clinic_And_Services.md). **Step 4 (patients, appointments, dashboard):** see [DMS-0009](./DMS-0009_Patients_Appointments_Dashboard.md). **Next: step 5 (invoices).**
+**Step 2 (auth):** see [DMS-0007](./DMS-0007_Auth.md). **Step 3 (clinic and services):** see [DMS-0008](./DMS-0008_Clinic_And_Services.md). **Step 4 (patients, appointments, dashboard):** see [DMS-0009](./DMS-0009_Patients_Appointments_Dashboard.md). **Step 5 (invoices):** see [DMS-0010](./DMS-0010_Invoices.md). **Next: step 6 (deploy).**
 
 The first test run downloads a MongoDB binary (about 900 MB on Windows).

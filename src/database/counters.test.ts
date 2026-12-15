@@ -16,4 +16,13 @@ describe('MongoCounters', () => {
     const numbers = await Promise.all(Array.from({ length: 20 }, () => counters.next('a')));
     expect([...numbers].sort((x, y) => x - y)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
   });
+
+  it('reports the last number, and can be raised but never lowered', async () => {
+    const counters = new MongoCounters(test.get().db);
+    expect(await counters.current('a')).toBe(0);
+    await counters.raiseTo('a', 9);
+    await counters.raiseTo('a', 4);
+    expect(await counters.current('a')).toBe(9);
+    expect(await counters.next('a')).toBe(10);
+  });
 });

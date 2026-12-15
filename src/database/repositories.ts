@@ -3,6 +3,7 @@ import type { Db } from 'mongodb';
 import type { Appointment } from '../appointments/appointment';
 import { MongoSessionRepository, type SessionRepository } from '../auth/session-repository';
 import { type ClinicRepository, MongoClinicRepository } from '../clinic/clinic-repository';
+import type { Invoice } from '../invoices/invoice';
 import type { Patient } from '../patients/patient';
 import type { Service } from '../price-list/service';
 import { MongoUserRepository, type UserRepository } from '../users/user-repository';
@@ -12,9 +13,6 @@ import { MongoRecordRepository, type RecordRepository } from './record-repositor
 /** A deleted patient can be recovered from `trash` this long, then MongoDB erases it. */
 export const PATIENT_TRASH_DAYS = 90;
 
-/** Until invoices are built (step 5), only who they belong to matters. */
-export type InvoiceRecord = { patientId: string };
-
 /** Everything the API stores. */
 export type Repositories = {
   users: UserRepository;
@@ -23,7 +21,7 @@ export type Repositories = {
   services: RecordRepository<Service>;
   patients: RecordRepository<Patient>;
   appointments: RecordRepository<Appointment>;
-  invoices: RecordRepository<InvoiceRecord>;
+  invoices: RecordRepository<Invoice>;
   counters: Counters;
 };
 
@@ -31,6 +29,8 @@ export async function createRepositories(db: Db): Promise<Repositories> {
   await db.collection('patients').createIndex({ code: 1 }, { unique: true });
   await db.collection('appointments').createIndex({ start: 1 });
   await db.collection('appointments').createIndex({ patientId: 1 });
+  await db.collection('invoices').createIndex({ number: 1 }, { unique: true });
+  await db.collection('invoices').createIndex({ patientId: 1 });
   // Only patients expire; other deleted records stay.
   await db.collection('trash').createIndex(
     { deletedAt: 1 },
@@ -43,7 +43,7 @@ export async function createRepositories(db: Db): Promise<Repositories> {
     services: new MongoRecordRepository<Service>(db, 'services'),
     patients: new MongoRecordRepository<Patient>(db, 'patients'),
     appointments: new MongoRecordRepository<Appointment>(db, 'appointments'),
-    invoices: new MongoRecordRepository<InvoiceRecord>(db, 'invoices'),
+    invoices: new MongoRecordRepository<Invoice>(db, 'invoices'),
     counters: new MongoCounters(db),
   };
 }

@@ -126,7 +126,7 @@ describe('patients and appointments', () => {
     const booked = await addPatient();
     await book(booked, '2035-06-15T12:00:00Z', '2035-06-15T12:30:00Z');
     const billed = await addPatient();
-    await repositories.invoices.create({ patientId: billed });
+    await send('POST', '/invoices', { patientId: billed, items: [{ description: 'Check-up', qty: 1, unitPrice: 1000 }] });
 
     for (const id of [booked, billed]) {
       expect((await send('DELETE', `/patients/${id}`)).statusCode).toBe(409);
