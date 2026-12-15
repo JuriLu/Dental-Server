@@ -32,7 +32,16 @@ describe('loadConfig', () => {
     expect(() => loadConfig({})).toThrow(ConfigError);
   });
 
-  it.each(['', 'http://a.example', '*', 'https://a.example/path'])('refuses %j as production origins', (origins) => {
+  it('lets production also allow the local web app', () => {
+    const config = loadConfig({
+      NODE_ENV: 'production',
+      MONGODB_URI: uri,
+      CORS_ORIGINS: 'https://app.example, http://localhost:8081',
+    });
+    expect(config.corsOrigins).toEqual(['https://app.example', 'http://localhost:8081']);
+  });
+
+  it.each(['', 'http://a.example', 'http://localhost', 'http://localhost.evil.example:8081', '*', 'https://a.example/path'])('refuses %j as production origins', (origins) => {
     expect(() => loadConfig({ NODE_ENV: 'production', MONGODB_URI: uri, CORS_ORIGINS: origins })).toThrow(ConfigError);
   });
 

@@ -16,7 +16,7 @@ export type AppConfig = {
   dnsServers: readonly string[];
 };
 
-/** 3001 is the json-server mock, so both can run side by side. */
+/** The Expo app expects the API here. */
 const DEFAULT_PORT = 3002;
 /** Expo's web dev server. */
 const DEV_ORIGINS: readonly string[] = ['http://localhost:8081'];
@@ -35,6 +35,11 @@ function isNodeEnv(value: string): value is NodeEnv {
 }
 
 /** A bare origin: scheme, host and port, with no path or trailing slash. */
+/** In production only https, or the developer's own computer (to try the web app against the hosted API). */
+function isProductionOrigin(value: string): boolean {
+  return value.startsWith('https://') || /^http:\/\/localhost:\d+$/.test(value);
+}
+
 function isOrigin(value: string): boolean {
   return URL.canParse(value) && new URL(value).origin === value;
 }
@@ -58,8 +63,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     .map((origin) => origin.trim())
     .filter(Boolean);
   if (!listed.every(isOrigin)) problems.push('CORS_ORIGINS must be a comma-separated list of origins without a path');
-  if (nodeEnv === 'production' && (listed.length === 0 || !listed.every((o) => o.startsWith('https://')))) {
-    problems.push('CORS_ORIGINS is required in production and every origin must use https://');
+  if (nodeEnv === 'production' && (listed.length === 0 || !listed.every(isProductionOrigin))) {
+    problems.push('CORS_ORIGINS is required in production and every origin must use https:// (or be http://localhost:<port>)');
   }
 
   const trustProxyHops = env.TRUST_PROXY_HOPS ? Number(env.TRUST_PROXY_HOPS) : 0;
