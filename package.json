@@ -1,6 +1,6 @@
 {
   "name": "manadent-server",
-  "version": "0.5.0-alpha.6",
+  "version": "0.5.0-alpha.7",
   "private": true,
   "description": "ManaDent REST API (MongoDB) and the json-server mock it replaces",
   "main": "server.js",

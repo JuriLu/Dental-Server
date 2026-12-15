@@ -32,6 +32,7 @@ export const INVOICE_LIST_RULES: ListRules = {
   fields: {
     number: 'string',
     patientId: 'string',
+    appointmentId: 'string',
     status: 'string',
     currency: 'string',
     issueDate: 'string',
@@ -71,6 +72,7 @@ const properties: Record<string, JsonSchema> = {
   paymentMethod: { type: 'string', enum: PAYMENT_METHODS },
   showDueDate: { type: 'boolean' },
   duplicateOf: optional(100),
+  appointmentId: optional(100),
   items: { type: 'array', minItems: 1, maxItems: 200, items: itemSchema },
 };
 
@@ -79,7 +81,7 @@ const fullBody: JsonSchema = { ...patchBody, required: ['patientId', 'items'] };
 
 export function registerInvoiceRoutes(
   app: FastifyInstance,
-  { invoices, patients }: Repositories,
+  { invoices, patients, appointments }: Repositories,
   clinics: ClinicRepository,
   numbering: InvoiceNumbering,
   clock: () => Date,
@@ -138,6 +140,9 @@ export function registerInvoiceRoutes(
       status: 'issued',
     });
     const patient = await findPatient(fields.patientId);
+    if (body.appointmentId && !(await appointments.findById(body.appointmentId))) {
+      throw new InvalidFieldsError({ appointmentId: 'Appointment does not exist.' });
+    }
     const original = body.duplicateOf ? await findOriginal(body.duplicateOf) : null;
 
     // Last, so that a refused invoice does not use up a number.
@@ -147,6 +152,7 @@ export function registerInvoiceRoutes(
       ...fields,
       number,
       duplicateOf: original?.id ?? null,
+      appointmentId: body.appointmentId ?? null,
       patientSnapshot: snapshotPatient(patient),
       // The signed one is the client's invoice; a duplicate is left unsigned.
       clinicSnapshot: original ? { ...clinicSnapshot, dentistSignatureUrl: null } : clinicSnapshot,
@@ -164,7 +170,7 @@ export function registerInvoiceRoutes(
   app.patch<{ Params: IdParams; Body: InvoiceBody }>('/invoices/:id', { schema: { body: patchBody } }, async (request, reply) => {
     const existing = await invoices.findById(request.params.id);
     if (!existing) return notFound(reply, 'Invoice');
-    const { duplicateOf: _duplicateOf, ...changes } = request.body;
+    const { duplicateOf: _duplicateOf, appointmentId: _appointmentId, ...changes } = request.body;
     if (!changes.items) {
       // The lines are not part of this change, so their amounts stay exactly as issued.
       const { items, subtotal, discountTotal, total } = existing;

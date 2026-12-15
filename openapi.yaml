@@ -947,6 +947,7 @@ components:
         paymentMethod: { type: string, enum: [cash, bank], default: cash, description: 'cash prints nothing about payment (0.4.0)' }
         showDueDate: { type: boolean, default: false, description: 'Print the valid-until / payment deadline date (0.4.0)' }
         duplicateOf: { type: string, nullable: true, description: 'Original pro-forma of an unsigned duplicate; set on create only (0.4.0)' }
+        appointmentId: { type: string, nullable: true, description: 'The visit this pro-forma was made from; set on create only. Filter with ?appointmentId=' }
         items:
           type: array
           minItems: 1
@@ -967,6 +968,7 @@ components:
         paymentMethod: { type: string, enum: [cash, bank], default: cash, description: 'cash prints nothing about payment (0.4.0)' }
         showDueDate: { type: boolean, default: false, description: 'Print the valid-until / payment deadline date (0.4.0)' }
         duplicateOf: { type: string, nullable: true, description: 'Original pro-forma of an unsigned duplicate; set on create only (0.4.0)' }
+        appointmentId: { type: string, nullable: true, description: 'The visit this pro-forma was made from; set on create only. Filter with ?appointmentId=' }
         items:
           type: array
           items: { $ref: '#/components/schemas/InvoiceItem' }

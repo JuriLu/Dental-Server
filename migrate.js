@@ -6,6 +6,8 @@
  * 0.4.0: invoice clinic snapshots get `dentistLicenseNo` and `dentistSignatureUrl` (null on old invoices:
  *        a snapshot is what was true when the invoice was made, so today's signature is not copied in).
  *        Invoices also get `language` (null = the app's), `paymentMethod` ('cash') and `showDueDate` (false).
+ * Unreleased: invoices get `appointmentId` (null = not made from a visit). The key must exist for the list filter
+ *        `?appointmentId=` to work on this mock.
  * Unreleased: invoice discounts are per unit. Lines saved with a whole-line discount are divided by the quantity;
  *        their totals stay. Such a line is recognised by its own total, so this is safe to repeat.
  */
@@ -54,7 +56,9 @@ function migrate(db, dbFile) {
       item.discount = round2(discount / qty);
       oldDiscounts = true;
     }
-    if (oldSnapshot || oldOptions || oldDiscounts) invoices += 1;
+    const oldVisitLink = !('appointmentId' in invoice);
+    if (oldVisitLink) invoice.appointmentId = null;
+    if (oldSnapshot || oldOptions || oldDiscounts || oldVisitLink) invoices += 1;
   }
 
   if (services + appointments + invoices === 0) return;

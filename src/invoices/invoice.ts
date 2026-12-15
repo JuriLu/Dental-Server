@@ -57,6 +57,8 @@ export type Invoice = {
   showDueDate: boolean;
   /** The first pro-forma of the family this is an unsigned duplicate of. */
   duplicateOf: string | null;
+  /** The visit this was made from; set on create only. Absent on older invoices. */
+  appointmentId?: string | null;
   items: InvoiceItem[];
   subtotal: number;
   discountTotal: number;
@@ -77,6 +79,7 @@ export type InvoiceBody = {
   paymentMethod?: PaymentMethod;
   showDueDate?: boolean;
   duplicateOf?: string | null;
+  appointmentId?: string | null;
   items?: InvoiceItemBody[];
 };
 

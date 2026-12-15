@@ -499,6 +499,9 @@ server.use('/api/invoices/:id?', (req, res, next) => {
   if (Object.keys(fields).length) return validationError(res, fields);
 
   // A duplicate always points at the first pro-forma of its family.
+  if (req.method === 'POST' && !isBlank(doc.appointmentId) && !db.get('appointments').find({ id: doc.appointmentId }).value()) {
+    return validationError(res, { appointmentId: 'Appointment does not exist.' });
+  }
   let original = null;
   if (req.method === 'POST' && !isBlank(doc.duplicateOf)) {
     const source = db.get('invoices').find({ id: doc.duplicateOf }).value();
@@ -527,6 +530,7 @@ server.use('/api/invoices/:id?', (req, res, next) => {
     req.body.patientSnapshot = patientSnapshot(patient);
     req.body.clinicSnapshot = clinicSnapshot();
     req.body.duplicateOf = original;
+    req.body.appointmentId = isBlank(doc.appointmentId) ? null : doc.appointmentId;
     // The signed one is the client's invoice; a duplicate is left unsigned.
     if (original) req.body.clinicSnapshot.dentistSignatureUrl = null;
     db.get('clinic').set('invoice.nextNumber', clinic.invoice.nextNumber + 1).write();
@@ -535,6 +539,7 @@ server.use('/api/invoices/:id?', (req, res, next) => {
     req.body.number = existing.number;
     req.body.clinicSnapshot = existing.clinicSnapshot;
     req.body.duplicateOf = existing.duplicateOf ?? null;
+    req.body.appointmentId = existing.appointmentId ?? null;
     req.body.patientSnapshot =
       doc.patientId === existing.patientId ? existing.patientSnapshot : patientSnapshot(patient);
   }

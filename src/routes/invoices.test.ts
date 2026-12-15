@@ -161,6 +161,33 @@ describe('invoices', () => {
     expect((await send('GET', `/invoices/${id}`)).json()).toMatchObject(shown);
   });
 
+  it('remembers the visit an invoice was made from, and finds it by that visit', async () => {
+    const patientId = await addPatient();
+    const visit = {
+      patientId,
+      start: '2035-06-15T12:00:00Z',
+      end: '2035-06-15T12:30:00Z',
+      reasons: [{ serviceId: null, label: 'Check-up' }],
+    };
+    const appointmentId = (await send('POST', '/appointments', visit)).json().id;
+    const made = await issue(patientId, { appointmentId });
+    await issue(patientId);
+
+    expect((await send('GET', `/invoices/${made.id}`)).json().appointmentId).toBe(appointmentId);
+    const found = (await send('GET', `/invoices?appointmentId=${appointmentId}`)).json();
+    expect(found.map((i: { id: string }) => i.id)).toEqual([made.id]);
+    // It is set when creating, and never moved afterwards.
+    const patched = await send('PATCH', `/invoices/${made.id}`, { appointmentId: 'other', status: 'accepted' });
+    expect(patched.json()).toMatchObject({ appointmentId, status: 'accepted' });
+    expect((await send('PUT', `/invoices/${made.id}`, invoiceFor(patientId, { appointmentId: 'other' }))).json().appointmentId).toBe(appointmentId);
+  });
+
+  it('refuses an invoice for a visit that does not exist', async () => {
+    const response = await send('POST', '/invoices', invoiceFor(await addPatient(), { appointmentId: 'nothing' }));
+    expect(response.statusCode).toBe(400);
+    expect(Object.keys(response.json().fields)).toEqual(['appointmentId']);
+  });
+
   it('refreshes the patient snapshot only when the invoice moves to another patient', async () => {
     const first = await addPatient();
     const second = await addPatient({ ...arta, firstName: 'Marco', lastName: 'Rossi' });
